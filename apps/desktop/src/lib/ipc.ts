@@ -2,11 +2,18 @@ import { invoke } from "@tauri-apps/api/core";
 import type {
   AppInfo,
   DiffResult,
+  ExportTrajectoriesDto,
+  ExportTrajectoriesInput,
+  GraphOutput,
   HandoffDetailDto,
+  HandoffPacketDto,
   Project,
   ProjectOverviewDto,
   Review,
+  RunVerificationInput,
   Snapshot,
+  SubmitWebReviewInput,
+  Verification,
 } from "./types";
 
 const COMMANDS = {
@@ -18,6 +25,11 @@ const COMMANDS = {
   getSnapshotDiff: "get_snapshot_diff",
   decideReview: "decide_review",
   takeSnapshot: "take_snapshot",
+  getProjectGraph: "get_project_graph",
+  getHandoffPacket: "get_handoff_packet",
+  submitWebReview: "submit_web_review",
+  runLocalVerification: "run_local_verification",
+  exportTrajectories: "export_trajectories",
 } as const;
 
 export function getAppInfo(): Promise<AppInfo> {
@@ -89,6 +101,40 @@ export function takeSnapshot(
     taskId: taskId ?? null,
     message: message ?? null,
   });
+}
+
+export function getProjectGraph(
+  projectId: string,
+  taskId?: string | null,
+): Promise<GraphOutput> {
+  return invoke<GraphOutput>(COMMANDS.getProjectGraph, {
+    projectId,
+    taskId: taskId ?? null,
+  });
+}
+
+export function getHandoffPacket(
+  handoffId: string,
+  maxDiffBytes?: number | null,
+): Promise<HandoffPacketDto> {
+  return invoke<HandoffPacketDto>(COMMANDS.getHandoffPacket, {
+    handoffId,
+    maxDiffBytes: maxDiffBytes ?? null,
+  });
+}
+
+export function submitWebReview(input: SubmitWebReviewInput): Promise<Review> {
+  return invoke<Review>(COMMANDS.submitWebReview, { input });
+}
+
+export function runLocalVerification(input: RunVerificationInput): Promise<Verification> {
+  return invoke<Verification>(COMMANDS.runLocalVerification, { input });
+}
+
+export function exportTrajectories(
+  input: ExportTrajectoriesInput,
+): Promise<ExportTrajectoriesDto> {
+  return invoke<ExportTrajectoriesDto>(COMMANDS.exportTrajectories, { input });
 }
 
 export function formatIpcError(err: unknown): string {

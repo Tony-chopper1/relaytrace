@@ -1,9 +1,10 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 use relaytrace_core::{
-    BridgeService, CoreError, DiffOptions, DiffResult, Event, FileChange, Handoff, HumanStatus,
-    Project, Review, Snapshot, Task, TaskMetrics, TrustTier, Verification,
+    BridgeService, CoreError, CreateReview, DiffOptions, DiffResult, Event, FileChange,
+    GraphOutput, Handoff, HumanStatus, Project, Review, Snapshot, Task, TaskMetrics,
+    TrajectoryExportOptions, TrustTier, Verification,
 };
 use serde::{Deserialize, Serialize};
 use tauri::State;
@@ -11,6 +12,9 @@ use tauri::State;
 use crate::state::AppState;
 
 const DEFAULT_MAX_DIFF_BYTES: usize = 65_536;
+const DEFAULT_VERIFY_TIMEOUT_SECS: u64 = 120;
+const DEFAULT_VERIFY_MAX_OUTPUT_BYTES: usize = 16_384;
+const DEFAULT_TRAJECTORY_MAX_DIFF_BYTES: usize = 16_384;
 const RECENT_HANDOFF_LIMIT: usize = 20;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -65,6 +69,49 @@ pub struct HandoffDetailDto {
     pub verifications: Vec<Verification>,
     pub events: Vec<Event>,
     pub reviews: Vec<Review>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HandoffPacketDto {
+    pub handoff_id: String,
+    pub task_id: String,
+    pub markdown: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SubmitWebReviewInput {
+    pub handoff_id: String,
+    pub reviewer_agent: String,
+    pub feedback: String,
+    pub proposed_instructions: String,
+    pub expected_outcome: Option<String>,
+    pub expected_files: Option<Vec<String>>,
+    pub risk_notes: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RunVerificationInput {
+    pub project_id: String,
+    pub task_id: Option<String>,
+    pub program: String,
+    pub args: Vec<String>,
+    pub timeout_secs: Option<u64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ExportTrajectoriesInput {
+    pub project_id: String,
+    pub only_decided: bool,
+    pub max_diff_bytes: Option<usize>,
+    pub output_path: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ExportTrajectoriesDto {
+    pub record_count: usize,
+    pub total_bytes: usize,
+    pub jsonl: String,
+    pub written_path: Option<String>,
 }
 
 pub async fn impl_get_app_info(service: &BridgeService) -> Result<AppInfoDto, CoreError> {
@@ -283,6 +330,148 @@ pub async fn impl_take_snapshot(
         .await
 }
 
+pub(crate) async fn impl_get_project_graph(
+    service: &BridgeService,
+    project_id: String,
+    task_id: Option<String>,
+) -> Result<GraphOutput, CoreError> {
+    match task_id.as_deref() {
+        Some(tid) if !tid.trim().is_empty() => service.build_task_graph(&project_id, tid).await,
+        _ => service.build_project_graph(&project_id).await,
+    }
+}
+
+pub(crate) async fn impl_get_handoff_packet(
+    service: &BridgeService,
+    handoff_id: String,
+    max_diff_bytes: Option<usize>,
+) -> Result<HandoffPacketDto, CoreError> {
+    let handoff = service.db().get_handoff(&handoff_id).await?;
+    let markdown = service
+        .build_handoff_markdown_packet(
+            &handoff.id,
+            max_diff_bytes.unwrap_or(DEFAULT_MAX_DIFF_BYTES),
+        )
+        .await?;
+    Ok(HandoffPacketDto {
+        handoff_id: handoff.id,
+        task_id: handoff.task_id,
+        markdown,
+    })
+}
+
+pub(crate) async fn impl_submit_web_review(
+    service: &BridgeService,
+    input: SubmitWebReviewInput,
+) -> Result<Review, CoreError> {
+    if input.handoff_id.trim().is_empty() {
+        return Err(CoreError::InvalidState(
+            "handoff_id must not be empty".to_string(),
+        ));
+    }
+    if input.reviewer_agent.trim().is_empty() {
+        return Err(CoreError::InvalidState(
+            "reviewer_agent must not be empty".to_string(),
+        ));
+    }
+    if input.feedback.trim().is_empty() {
+        return Err(CoreError::InvalidState(
+            "feedback must not be empty".to_string(),
+        ));
+    }
+    if input.proposed_instructions.trim().is_empty() {
+        return Err(CoreError::InvalidState(
+            "proposed_instructions must not be empty".to_string(),
+        ));
+    }
+
+    let db = service.db();
+    let handoff = db.get_handoff(&input.handoff_id).await?;
+    db.create_review(CreateReview {
+        handoff_id: handoff.id,
+        reviewer_agent: input.reviewer_agent.trim().to_string(),
+        feedback: input.feedback.trim().to_string(),
+        proposed_instructions: input.proposed_instructions.trim().to_string(),
+        expected_outcome: input
+            .expected_outcome
+            .map(|value| value.trim().to_string())
+            .unwrap_or_default(),
+        expected_files: input
+            .expected_files
+            .unwrap_or_default()
+            .into_iter()
+            .map(|item| item.trim().to_string())
+            .filter(|item| !item.is_empty())
+            .collect(),
+        risk_notes: input
+            .risk_notes
+            .map(|value| value.trim().to_string())
+            .unwrap_or_default(),
+    })
+    .await
+}
+
+pub(crate) async fn impl_run_local_verification(
+    service: &BridgeService,
+    input: RunVerificationInput,
+) -> Result<Verification, CoreError> {
+    service
+        .run_verification(
+            &input.project_id,
+            input.task_id.as_deref().filter(|id| !id.trim().is_empty()),
+            input.program.trim(),
+            &input.args,
+            input.timeout_secs.unwrap_or(DEFAULT_VERIFY_TIMEOUT_SECS),
+            DEFAULT_VERIFY_MAX_OUTPUT_BYTES,
+        )
+        .await
+}
+
+pub(crate) async fn impl_export_trajectories(
+    service: &BridgeService,
+    input: ExportTrajectoriesInput,
+) -> Result<ExportTrajectoriesDto, CoreError> {
+    let project = service.db().get_project_by_id(&input.project_id).await?;
+    let options = TrajectoryExportOptions {
+        only_decided: input.only_decided,
+        max_diff_bytes: input
+            .max_diff_bytes
+            .unwrap_or(DEFAULT_TRAJECTORY_MAX_DIFF_BYTES),
+    };
+    let records = service.build_trajectories(&project.id, &options).await?;
+    let mut jsonl = String::new();
+    for record in &records {
+        jsonl.push_str(&serde_json::to_string(record)?);
+        jsonl.push('\n');
+    }
+
+    let written_path = match input.output_path {
+        Some(raw) if !raw.trim().is_empty() => {
+            let candidate = PathBuf::from(raw.trim());
+            let target = if candidate.is_absolute() {
+                candidate
+            } else {
+                Path::new(&project.root_path).join(candidate)
+            };
+            if let Some(parent) = target.parent()
+                && !parent.as_os_str().is_empty()
+            {
+                tokio::fs::create_dir_all(parent).await?;
+            }
+            tokio::fs::write(&target, jsonl.as_bytes()).await?;
+            Some(target.display().to_string())
+        }
+        _ => None,
+    };
+
+    Ok(ExportTrajectoriesDto {
+        record_count: records.len(),
+        total_bytes: jsonl.len(),
+        jsonl,
+        written_path,
+    })
+}
+
 fn map_err(err: CoreError) -> String {
     err.to_string()
 }
@@ -380,17 +569,74 @@ pub async fn take_snapshot(
         .map_err(map_err)
 }
 
+#[tauri::command]
+pub async fn get_project_graph(
+    state: State<'_, AppState>,
+    project_id: String,
+    task_id: Option<String>,
+) -> Result<GraphOutput, String> {
+    impl_get_project_graph(&state.service, project_id, task_id)
+        .await
+        .map_err(map_err)
+}
+
+#[tauri::command]
+pub async fn get_handoff_packet(
+    state: State<'_, AppState>,
+    handoff_id: String,
+    max_diff_bytes: Option<usize>,
+) -> Result<HandoffPacketDto, String> {
+    impl_get_handoff_packet(&state.service, handoff_id, max_diff_bytes)
+        .await
+        .map_err(map_err)
+}
+
+#[tauri::command]
+pub async fn submit_web_review(
+    state: State<'_, AppState>,
+    input: SubmitWebReviewInput,
+) -> Result<Review, String> {
+    impl_submit_web_review(&state.service, input)
+        .await
+        .map_err(map_err)
+}
+
+#[tauri::command]
+pub async fn run_local_verification(
+    state: State<'_, AppState>,
+    input: RunVerificationInput,
+) -> Result<Verification, String> {
+    impl_run_local_verification(&state.service, input)
+        .await
+        .map_err(map_err)
+}
+
+#[tauri::command]
+pub async fn export_trajectories(
+    state: State<'_, AppState>,
+    input: ExportTrajectoriesInput,
+) -> Result<ExportTrajectoriesDto, String> {
+    impl_export_trajectories(&state.service, input)
+        .await
+        .map_err(map_err)
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
 
     use relaytrace_core::{
-        BridgeService, CreateHandoff, CreateReview, CreateTask, Database, RelayTraceConfig,
-        TaskStatus, TrustTier,
+        BridgeService, CreateHandoff, CreateReview, CreateTask, Database, EventType, HumanStatus,
+        RecordEvent, RelayTraceConfig, TaskStatus, TelemetrySource, TrajectoryRecord, TrustTier,
     };
     use uuid::Uuid;
 
-    use super::{impl_decide_review, impl_get_project_overview, impl_get_snapshot_diff};
+    use super::{
+        ExportTrajectoriesInput, RunVerificationInput, SubmitWebReviewInput, impl_decide_review,
+        impl_export_trajectories, impl_get_handoff_packet, impl_get_project_graph,
+        impl_get_project_overview, impl_get_snapshot_diff, impl_run_local_verification,
+        impl_submit_web_review,
+    };
 
     struct TempDirGuard {
         path: PathBuf,
@@ -608,5 +854,263 @@ mod tests {
             .await
             .expect("auto parent diff");
         assert!(diff.unified_diff.contains("+beta change"));
+    }
+
+    #[tokio::test]
+    async fn test_get_project_graph_project_and_task_zoom() {
+        let temp = TempDirGuard::new("graph-zoom");
+        let (service, repo) = setup_service(&temp).await;
+        let project = service.init_project(&repo, None).await.expect("init");
+        let db = service.db();
+
+        let task = db
+            .create_task(CreateTask {
+                project_id: project.id.clone(),
+                title: "Graph UI task".to_string(),
+                goal: "Render dual-zoom graph".to_string(),
+                created_by_agent: "builder-1".to_string(),
+            })
+            .await
+            .expect("task");
+        let _ = db
+            .update_task_status(&task.id, TaskStatus::InProgress, 40)
+            .await
+            .expect("in_progress");
+
+        let _prompt = service
+            .record_event_with_auto_links(RecordEvent {
+                project_id: project.id.clone(),
+                task_id: Some(task.id.clone()),
+                snapshot_id: None,
+                event_type: EventType::Prompt,
+                agent_id: "human".to_string(),
+                content: "Wire mermaid viewer".to_string(),
+                metadata_json: "{}".to_string(),
+                telemetry_source: TelemetrySource::Hook,
+            })
+            .await
+            .expect("prompt");
+        let _error = service
+            .record_event_with_auto_links(RecordEvent {
+                project_id: project.id.clone(),
+                task_id: Some(task.id.clone()),
+                snapshot_id: None,
+                event_type: EventType::Error,
+                agent_id: "builder-1".to_string(),
+                content: "SVG render failed".to_string(),
+                metadata_json: "{}".to_string(),
+                telemetry_source: TelemetrySource::Hook,
+            })
+            .await
+            .expect("error");
+
+        std::fs::write(repo.join("graph.tsx"), "export {};\n").expect("write file");
+        let _snap = service
+            .take_snapshot(&project.id, Some(&task.id), "graph snap")
+            .await
+            .expect("snap");
+
+        let overview_graph = impl_get_project_graph(&service, project.id.clone(), None)
+            .await
+            .expect("project graph");
+        assert!(overview_graph.mermaid.starts_with("graph TD"));
+        assert_eq!(overview_graph.summary.total_tasks, 1);
+        assert_eq!(overview_graph.summary.total_prompts, 1);
+        assert_eq!(overview_graph.summary.total_errors, 1);
+
+        let task_graph = impl_get_project_graph(&service, project.id, Some(task.id.clone()))
+            .await
+            .expect("task graph");
+        assert!(task_graph.mermaid.starts_with("graph TD"));
+        assert_eq!(task_graph.summary.zoom, format!("task:{}", task.id));
+        assert!(task_graph.mermaid.contains("caused_error_in"));
+    }
+
+    #[tokio::test]
+    async fn test_web_handoff_packet_and_submit_web_review_enters_pending_gate() {
+        let temp = TempDirGuard::new("web-review");
+        let (service, repo) = setup_service(&temp).await;
+        let project = service.init_project(&repo, None).await.expect("init");
+        let db = service.db();
+
+        let task = db
+            .create_task(CreateTask {
+                project_id: project.id.clone(),
+                title: "Web handoff loop".to_string(),
+                goal: "Preview reviewer prompt".to_string(),
+                created_by_agent: "builder-1".to_string(),
+            })
+            .await
+            .expect("task");
+
+        std::fs::write(repo.join("service.rs"), "pub fn run() -> u8 { 1 }\n").expect("v1");
+        let before = service
+            .take_snapshot(&project.id, Some(&task.id), "before")
+            .await
+            .expect("before");
+
+        std::fs::write(repo.join("service.rs"), "pub fn run() -> u8 { 2 }\n").expect("v2");
+        let after = service
+            .take_snapshot(&project.id, Some(&task.id), "after")
+            .await
+            .expect("after");
+
+        let _verif = service
+            .run_verification(
+                &project.id,
+                Some(&task.id),
+                "git",
+                &["--version".to_string()],
+                30,
+                16_384,
+            )
+            .await
+            .expect("verify");
+
+        let handoff = db
+            .create_handoff(CreateHandoff {
+                project_id: project.id.clone(),
+                task_id: task.id.clone(),
+                from_agent: "builder-1".to_string(),
+                before_snapshot_id: Some(before.id),
+                after_snapshot_id: Some(after.id),
+                summary: "Updated return code".to_string(),
+                decisions: vec!["return 2".to_string()],
+                open_questions: vec![],
+                proposed_next_step: "Add unit test".to_string(),
+                expected_files: vec!["service.rs".to_string()],
+            })
+            .await
+            .expect("handoff");
+        let _ = db
+            .attach_unlinked_verifications_to_handoff(&task.id, &handoff.id)
+            .await
+            .expect("attach");
+
+        let packet = impl_get_handoff_packet(&service, handoff.id.clone(), None)
+            .await
+            .expect("packet");
+        assert!(packet.markdown.contains("+pub fn run() -> u8 { 2 }"));
+        assert!(packet.markdown.contains("[RUNNER VERIFIED]"));
+
+        let review = impl_submit_web_review(
+            &service,
+            SubmitWebReviewInput {
+                handoff_id: handoff.id.clone(),
+                reviewer_agent: "claude-web".to_string(),
+                feedback: "Good diff, add test coverage.".to_string(),
+                proposed_instructions: "Write test asserting run() returns 2.".to_string(),
+                expected_outcome: Some("Unit test confirms return value 2".to_string()),
+                expected_files: Some(vec!["service.rs".to_string(), "tests/run.rs".to_string()]),
+                risk_notes: Some("Minimal risk; test-only addition".to_string()),
+            },
+        )
+        .await
+        .expect("submit web review");
+        assert_eq!(review.human_status, HumanStatus::Pending);
+        assert_eq!(review.expected_outcome, "Unit test confirms return value 2");
+        assert_eq!(review.expected_files, vec!["service.rs", "tests/run.rs"]);
+        assert_eq!(review.risk_notes, "Minimal risk; test-only addition");
+
+        let overview = impl_get_project_overview(&service, project.id)
+            .await
+            .expect("overview");
+        assert_eq!(overview.pending_reviews.len(), 1);
+        assert_eq!(overview.pending_reviews[0].review.id, review.id);
+    }
+
+    #[tokio::test]
+    async fn test_run_local_verification_and_export_trajectories_file() {
+        let temp = TempDirGuard::new("verify-export");
+        let (service, repo) = setup_service(&temp).await;
+        let project = service.init_project(&repo, None).await.expect("init");
+        let db = service.db();
+
+        let task = db
+            .create_task(CreateTask {
+                project_id: project.id.clone(),
+                title: "Verify and export".to_string(),
+                goal: "Write trajectories.jsonl".to_string(),
+                created_by_agent: "builder-1".to_string(),
+            })
+            .await
+            .expect("task");
+
+        let verification = impl_run_local_verification(
+            &service,
+            RunVerificationInput {
+                project_id: project.id.clone(),
+                task_id: Some(task.id.clone()),
+                program: "git".to_string(),
+                args: vec!["--version".to_string()],
+                timeout_secs: Some(30),
+            },
+        )
+        .await
+        .expect("run local verification");
+        assert_eq!(verification.trust_tier, TrustTier::RunnerVerified);
+        assert_eq!(verification.exit_code, 0);
+
+        let handoff = db
+            .create_handoff(CreateHandoff {
+                project_id: project.id.clone(),
+                task_id: task.id.clone(),
+                from_agent: "builder-1".to_string(),
+                before_snapshot_id: None,
+                after_snapshot_id: None,
+                summary: "Ready for export".to_string(),
+                decisions: vec![],
+                open_questions: vec![],
+                proposed_next_step: "Ship".to_string(),
+                expected_files: vec![],
+            })
+            .await
+            .expect("handoff");
+        let _ = db
+            .attach_unlinked_verifications_to_handoff(&task.id, &handoff.id)
+            .await
+            .expect("attach");
+        let review = db
+            .create_review(CreateReview {
+                handoff_id: handoff.id,
+                reviewer_agent: "gemini-web".to_string(),
+                feedback: "Approved".to_string(),
+                proposed_instructions: "Proceed to release".to_string(),
+                expected_outcome: "Clean release build".to_string(),
+                expected_files: vec![],
+                risk_notes: String::new(),
+            })
+            .await
+            .expect("review");
+        let _ = impl_decide_review(&service, review.id, "approved".to_string(), None, None)
+            .await
+            .expect("approve review");
+
+        let exported = impl_export_trajectories(
+            &service,
+            ExportTrajectoriesInput {
+                project_id: project.id,
+                only_decided: true,
+                max_diff_bytes: Some(16_384),
+                output_path: Some("out/trajectories.jsonl".to_string()),
+            },
+        )
+        .await
+        .expect("export trajectories");
+        assert_eq!(exported.record_count, 1);
+        assert!(exported.total_bytes > 0);
+        let written_path = repo.join("out/trajectories.jsonl");
+        assert!(written_path.is_file());
+        assert_eq!(
+            exported.written_path.as_deref(),
+            Some(written_path.to_string_lossy().as_ref())
+        );
+
+        let disk_contents = std::fs::read_to_string(&written_path).expect("read exported file");
+        let line = disk_contents.lines().next().expect("at least one line");
+        let parsed: TrajectoryRecord = serde_json::from_str(line).expect("parse trajectory json");
+        assert_eq!(parsed.task_title, "Verify and export");
+        assert_eq!(parsed.signal.verifications.len(), 1);
+        assert_eq!(parsed.human_gate.human_status.as_deref(), Some("approved"));
     }
 }

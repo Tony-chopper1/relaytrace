@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, Keyboard } from "lucide-react";
 import { ApprovalQueueView } from "./components/ApprovalQueueView";
-import { PlaceholderView } from "./components/PlaceholderView";
+import { LineageGraphView } from "./components/LineageGraphView";
 import { Sidebar, type NavTab } from "./components/Sidebar";
 import { SnapshotsView } from "./components/SnapshotsView";
 import { TopBar } from "./components/TopBar";
+import { WebHandoffView } from "./components/WebHandoffView";
 import {
   decideReview,
   formatIpcError,
@@ -426,8 +427,21 @@ export function App() {
               diff={snapshotDiff}
               loadingDiff={loadingDiff}
             />
+          ) : activeTab === "graph" ? (
+            <LineageGraphView
+              projectId={overview.project.id}
+              tasks={overview.tasks}
+              onNotify={pushToast}
+            />
           ) : (
-            <PlaceholderView kind={activeTab} />
+            <WebHandoffView
+              projectId={overview.project.id}
+              handoffs={overview.recent_handoffs}
+              tasks={overview.tasks}
+              onRefreshOverview={() => loadOverview(overview.project.id)}
+              onJumpToQueue={() => setActiveTab("queue")}
+              onNotify={pushToast}
+            />
           )}
         </main>
 

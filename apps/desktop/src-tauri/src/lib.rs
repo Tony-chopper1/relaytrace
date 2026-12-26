@@ -33,6 +33,11 @@ pub fn run() {
             commands::get_snapshot_diff,
             commands::decide_review,
             commands::take_snapshot,
+            commands::get_project_graph,
+            commands::get_handoff_packet,
+            commands::submit_web_review,
+            commands::run_local_verification,
+            commands::export_trajectories,
         ])
         .run(tauri::generate_context!());
 

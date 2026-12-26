@@ -4,6 +4,7 @@ export type TrustTier = "runner_verified" | "agent_reported";
 export type EventType = "prompt" | "error" | "note" | "tool_call";
 export type TelemetrySource = "hook" | "mcp" | "manual";
 export type FileChangeStatus = "added" | "modified" | "deleted" | "renamed" | "copied" | "unknown";
+export type NodeType = "task" | "event" | "snapshot" | "handoff" | "review";
 
 export interface AppInfo {
   version: string;
@@ -165,4 +166,87 @@ export interface HandoffDetailDto {
   verifications: Verification[];
   events: EventRecord[];
   reviews: Review[];
+}
+
+export interface GraphNode {
+  id: string;
+  mermaid_id: string;
+  node_type: NodeType;
+  label: string;
+  status: string | null;
+  progress_pct: number | null;
+  prompt_count: number | null;
+  error_count: number | null;
+  handoff_count: number | null;
+  short_sha: string | null;
+  telemetry_source: string | null;
+}
+
+export interface GraphLink {
+  from_id: string;
+  from_mermaid_id: string;
+  to_id: string;
+  to_mermaid_id: string;
+  relation: string;
+  explicit: boolean;
+}
+
+export interface GraphSummary {
+  project_id: string;
+  project_name: string;
+  zoom: string;
+  total_tasks: number;
+  completed_tasks: number;
+  overall_progress_pct: number;
+  total_prompts: number;
+  total_errors: number;
+  hook_verified_events: number;
+  self_reported_events: number;
+  total_handoffs: number;
+  pending_reviews: number;
+}
+
+export interface GraphOutput {
+  summary: GraphSummary;
+  nodes: GraphNode[];
+  edges: GraphLink[];
+  mermaid: string;
+}
+
+export interface HandoffPacketDto {
+  handoff_id: string;
+  task_id: string;
+  markdown: string;
+}
+
+export interface SubmitWebReviewInput {
+  handoff_id: string;
+  reviewer_agent: string;
+  feedback: string;
+  proposed_instructions: string;
+  expected_outcome?: string | null;
+  expected_files?: string[] | null;
+  risk_notes?: string | null;
+}
+
+export interface RunVerificationInput {
+  project_id: string;
+  task_id?: string | null;
+  program: string;
+  args: string[];
+  timeout_secs?: number | null;
+}
+
+export interface ExportTrajectoriesInput {
+  project_id: string;
+  only_decided: boolean;
+  max_diff_bytes?: number | null;
+  output_path?: string | null;
+}
+
+export interface ExportTrajectoriesDto {
+  record_count: number;
+  total_bytes: number;
+  jsonl: string;
+  written_path: string | null;
 }
