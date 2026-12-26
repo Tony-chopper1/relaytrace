@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use relaytrace_core::{
     BridgeService, CoreError, CreateHandoff, CreateReview, CreateTask, DiffOptions, EdgeRelation,
-    EventType, NewGraphEdge, NodeType, RecordEvent, TaskStatus, TelemetrySource,
+    EventType, NewGraphEdge, NodeType, RecordEvent, RecordVerification, TaskStatus,
+    TelemetrySource, TrustTier,
 };
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
@@ -356,15 +357,36 @@ impl RelayTraceMcpServer {
         let handoff = db
             .create_handoff(CreateHandoff {
                 project_id: project.id.clone(),
-                task_id: task.id,
+                task_id: task.id.clone(),
                 from_agent: params.from_agent,
                 before_snapshot_id: before_snapshot_id.clone(),
                 after_snapshot_id: Some(after_snapshot.id.clone()),
                 summary: params.summary,
                 decisions: params.decisions.unwrap_or_default(),
                 open_questions: params.open_questions.unwrap_or_default(),
+                proposed_next_step: params.proposed_next_step.unwrap_or_default(),
+                expected_files: params.expected_files.unwrap_or_default(),
             })
             .await?;
+
+        let _ = db
+            .attach_unlinked_verifications_to_handoff(&task.id, &handoff.id)
+            .await?;
+        for item in params.evidence.unwrap_or_default() {
+            let _ = db
+                .record_verification(RecordVerification {
+                    project_id: project.id.clone(),
+                    task_id: Some(task.id.clone()),
+                    handoff_id: Some(handoff.id.clone()),
+                    command: item.command,
+                    exit_code: i64::from(item.exit_code),
+                    output_excerpt: item.output_excerpt,
+                    trust_tier: TrustTier::AgentReported,
+                    duration_ms: 0,
+                })
+                .await?;
+        }
+        let verifications = db.list_verifications_for_handoff(&handoff.id).await?;
 
         let diff = self
             .service
@@ -381,6 +403,7 @@ impl RelayTraceMcpServer {
             after_snapshot,
             diff_stat: diff.diff_stat,
             files_changed: diff.files_changed,
+            verifications,
         })
     }
 
@@ -458,6 +481,9 @@ impl RelayTraceMcpServer {
         };
         let events = db.list_events_for_task(&task.id).await?;
         let metrics = db.get_task_metrics(&task.id).await?;
+        let verifications = db.list_verifications_for_handoff(&handoff.id).await?;
+        let proposed_next_step = handoff.proposed_next_step.clone();
+        let expected_files = handoff.expected_files.clone();
 
         Ok(HandoffContextResponse {
             handoff,
@@ -465,6 +491,9 @@ impl RelayTraceMcpServer {
             diff,
             events,
             metrics,
+            verifications,
+            proposed_next_step,
+            expected_files,
         })
     }
 

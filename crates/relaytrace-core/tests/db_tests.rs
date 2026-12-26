@@ -159,6 +159,8 @@ async fn test_telemetry_source_separation() {
             summary: "Ready for review".to_string(),
             decisions: vec!["use WAL mode".to_string()],
             open_questions: vec![],
+            proposed_next_step: String::new(),
+            expected_files: vec![],
         })
         .await
         .expect("create handoff");
@@ -230,6 +232,8 @@ async fn test_human_gate_strict_isolation() {
             summary: "Draft ready".to_string(),
             decisions: vec!["keep sql runtime-checked".to_string()],
             open_questions: vec!["add index?".to_string()],
+            proposed_next_step: String::new(),
+            expected_files: vec![],
         })
         .await
         .expect("create handoff");

@@ -9,7 +9,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use relaytrace_core::{
     BridgeService, CoreError, CreateReview, DiffOptions, Event, EventType, Handoff, HumanStatus,
-    Project, RecordEvent, Review, Snapshot, TelemetrySource,
+    Project, RecordEvent, Review, Snapshot, TelemetrySource, TrajectoryExportOptions, Verification,
 };
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
@@ -23,6 +23,9 @@ use crate::params::TaskWithMetrics;
 use crate::server::RelayTraceMcpServer;
 
 const DEFAULT_MAX_DIFF_BYTES: usize = 65_536;
+const DEFAULT_VERIFY_TIMEOUT_SECS: u64 = 120;
+const DEFAULT_VERIFY_MAX_OUTPUT_BYTES: usize = 16_384;
+const DEFAULT_TRAJECTORY_MAX_DIFF_BYTES: usize = 16_384;
 const RECENT_HANDOFF_LIMIT: usize = 10;
 
 #[derive(Clone)]
@@ -129,6 +132,21 @@ struct GraphQuery {
     format: Option<String>,
 }
 
+#[derive(Debug, Deserialize)]
+struct RunVerifyRequest {
+    task_id: Option<String>,
+    program: String,
+    args: Option<Vec<String>>,
+    timeout_secs: Option<u64>,
+    max_output_bytes: Option<usize>,
+}
+
+#[derive(Debug, Deserialize)]
+struct TrajectoriesQuery {
+    only_decided: Option<bool>,
+    max_diff_bytes: Option<usize>,
+}
+
 /// Builds the Axum router mounting `/health`, stateless Streamable HTTP `/mcp`,
 /// silent `/hooks/*` telemetry endpoints, and local `/api/*` REST routes.
 pub fn build_http_router(
@@ -163,7 +181,19 @@ pub fn build_http_router(
         .route("/api/projects", get(list_projects))
         .route("/api/projects/{project_id}/overview", get(project_overview))
         .route("/api/projects/{project_id}/graph", get(project_graph))
+        .route(
+            "/api/projects/{project_id}/verify",
+            post(run_project_verify),
+        )
+        .route(
+            "/api/projects/{project_id}/trajectories",
+            get(export_trajectories),
+        )
         .route("/api/handoffs/{handoff_id}/packet", get(handoff_packet))
+        .route(
+            "/api/handoffs/{handoff_id}/verifications",
+            get(handoff_verifications),
+        )
         .route("/api/handoffs/{handoff_id}/reviews", post(create_review))
         .route("/api/reviews/{review_id}/decide", post(decide_review))
         .route(
@@ -443,6 +473,66 @@ async fn project_graph(
             "unsupported graph format: {other} (expected `json` or `mermaid`)"
         )))),
     }
+}
+
+async fn handoff_verifications(
+    State(state): State<HttpState>,
+    AxumPath(handoff_id): AxumPath<String>,
+) -> Result<Json<Vec<Verification>>, ApiError> {
+    let db = state.service.db();
+    let _ = db.get_handoff(&handoff_id).await?;
+    let verifications = db.list_verifications_for_handoff(&handoff_id).await?;
+    Ok(Json(verifications))
+}
+
+async fn run_project_verify(
+    State(state): State<HttpState>,
+    AxumPath(project_id): AxumPath<String>,
+    Json(body): Json<RunVerifyRequest>,
+) -> Result<(StatusCode, Json<Verification>), ApiError> {
+    let args = body.args.unwrap_or_default();
+    let timeout_secs = body.timeout_secs.unwrap_or(DEFAULT_VERIFY_TIMEOUT_SECS);
+    let max_output_bytes = body
+        .max_output_bytes
+        .unwrap_or(DEFAULT_VERIFY_MAX_OUTPUT_BYTES);
+    let verification = state
+        .service
+        .run_verification(
+            &project_id,
+            body.task_id.as_deref(),
+            &body.program,
+            &args,
+            timeout_secs,
+            max_output_bytes,
+        )
+        .await?;
+    Ok((StatusCode::CREATED, Json(verification)))
+}
+
+async fn export_trajectories(
+    State(state): State<HttpState>,
+    AxumPath(project_id): AxumPath<String>,
+    Query(query): Query<TrajectoriesQuery>,
+) -> Result<Response, ApiError> {
+    let options = TrajectoryExportOptions {
+        only_decided: query.only_decided.unwrap_or(false),
+        max_diff_bytes: query
+            .max_diff_bytes
+            .unwrap_or(DEFAULT_TRAJECTORY_MAX_DIFF_BYTES),
+    };
+    let ndjson = state
+        .service
+        .export_trajectories_jsonl(&project_id, &options)
+        .await?;
+    Ok((
+        StatusCode::OK,
+        [(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static("application/x-ndjson; charset=utf-8"),
+        )],
+        ndjson,
+    )
+        .into_response())
 }
 
 async fn snapshot_diff(

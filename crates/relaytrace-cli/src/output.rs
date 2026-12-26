@@ -1,6 +1,6 @@
 use relaytrace_core::{
     CoreError, DiffResult, FileChangeStatus, Project, Review, Snapshot, Task, TaskMetrics,
-    TaskStatus,
+    TaskStatus, Verification,
 };
 use serde::Serialize;
 
@@ -268,6 +268,21 @@ pub fn print_review(review: &Review, json: bool) -> Result<(), CoreError> {
     }
     if let Some(instructions) = &review.human_final_instructions {
         println!("instructions: {instructions}");
+    }
+    Ok(())
+}
+
+pub fn print_verification(verification: &Verification, json: bool) -> Result<(), CoreError> {
+    if json {
+        return print_json(verification);
+    }
+    println!("id:          {}", verification.id);
+    println!("command:     {}", verification.command);
+    println!("exit_code:   {}", verification.exit_code);
+    println!("trust_tier:  {}", verification.trust_tier);
+    println!("duration_ms: {}", verification.duration_ms);
+    if !verification.output_excerpt.trim().is_empty() {
+        println!("\n{}", verification.output_excerpt.trim_end());
     }
     Ok(())
 }

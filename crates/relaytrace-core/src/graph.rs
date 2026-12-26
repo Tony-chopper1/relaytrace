@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::CoreError;
 use crate::models::{
     Event, EventType, GraphEdge, Handoff, HumanStatus, NodeType, Project, Review, Snapshot, Task,
-    TaskStatus, TelemetrySource,
+    TaskStatus, TelemetrySource, TrustTier, Verification,
 };
 
 const MAX_TITLE_CHARS: usize = 48;
@@ -96,6 +96,7 @@ pub struct ProjectGraphData<'a> {
     pub events: &'a [Event],
     pub handoffs: &'a [Handoff],
     pub reviews: &'a [Review],
+    pub verifications: &'a [Verification],
     pub edges: &'a [GraphEdge],
 }
 
@@ -421,6 +422,7 @@ pub fn build_task_graph(
     for handoff in &task_handoffs {
         let summary_text = sanitize_mermaid_label(&handoff.summary, MAX_TITLE_CHARS);
         let from_agent = sanitize_mermaid_label(&handoff.from_agent, 24);
+        let check_badge = format_verification_badge(handoff.id.as_str(), data.verifications);
         let mermaid_id = ids.id_for(NodeType::Handoff, &handoff.id);
         node_index.insert((NodeType::Handoff, handoff.id.clone()));
         rendered.push(RenderedNode {
@@ -428,7 +430,7 @@ pub fn build_task_graph(
                 id: handoff.id.clone(),
                 mermaid_id: mermaid_id.clone(),
                 node_type: NodeType::Handoff,
-                label: format!("Handoff {from_agent}<br/>{summary_text}"),
+                label: format!("Handoff {from_agent}<br/>{summary_text}{check_badge}"),
                 status: None,
                 progress_pct: None,
                 prompt_count: None,
@@ -947,6 +949,28 @@ const fn task_status_class(status: TaskStatus) -> &'static str {
         TaskStatus::InReview => "in_review",
         TaskStatus::Blocked => "blocked",
         TaskStatus::Open => "open",
+    }
+}
+
+fn format_verification_badge(handoff_id: &str, verifications: &[Verification]) -> String {
+    let attached: Vec<&Verification> = verifications
+        .iter()
+        .filter(|v| v.handoff_id.as_deref() == Some(handoff_id))
+        .collect();
+    if attached.is_empty() {
+        return String::new();
+    }
+    let total = attached.len();
+    let passed = attached.iter().filter(|v| v.exit_code == 0).count();
+    let failed = total - passed;
+    let verified = attached
+        .iter()
+        .filter(|v| v.trust_tier == TrustTier::RunnerVerified)
+        .count();
+    if failed == 0 {
+        format!("<br/>checks: {passed}/{total} pass {verified} verified")
+    } else {
+        format!("<br/>checks: {passed}/{total} pass {failed} FAIL")
     }
 }
 

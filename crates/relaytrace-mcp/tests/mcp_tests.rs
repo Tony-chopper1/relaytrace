@@ -220,7 +220,24 @@ async fn test_full_two_agent_handoff_and_human_gate_loop() {
     .await;
     assert_eq!(logged["telemetry_source"], "mcp");
 
-    // Builder submits handoff.
+    // Run a prior runner_verified command on the active task.
+    let project_id = started["project_id"]
+        .as_str()
+        .expect("project_id")
+        .to_string();
+    let _ = service
+        .run_verification(
+            &project_id,
+            Some(&task_id),
+            "git",
+            &["--version".to_string()],
+            30,
+            16_384,
+        )
+        .await
+        .expect("run runner verification");
+
+    // Builder submits handoff with pre-flight plan and self-reported MCP evidence.
     let submitted = call_tool_json(
         &client,
         "submit_handoff",
@@ -231,7 +248,16 @@ async fn test_full_two_agent_handoff_and_human_gate_loop() {
             "summary": "Added input validation check",
             "decisions": ["check before processing"],
             "open_questions": ["strict mode?"],
-            "progress_pct": 80
+            "progress_pct": 80,
+            "proposed_next_step": "Add boundary unit tests",
+            "expected_files": ["app.rs"],
+            "evidence": [
+                {
+                    "command": "echo unit-ok",
+                    "exit_code": 0,
+                    "output_excerpt": "unit-ok"
+                }
+            ]
         }),
     )
     .await;
@@ -240,8 +266,22 @@ async fn test_full_two_agent_handoff_and_human_gate_loop() {
         .expect("handoff id")
         .to_string();
     assert!(submitted["after_snapshot"]["id"].is_string());
+    let submitted_verifications = submitted["verifications"]
+        .as_array()
+        .expect("submitted verifications array");
+    assert_eq!(submitted_verifications.len(), 2);
+    assert!(
+        submitted_verifications
+            .iter()
+            .any(|v| v["trust_tier"] == "runner_verified")
+    );
+    assert!(
+        submitted_verifications
+            .iter()
+            .any(|v| v["trust_tier"] == "agent_reported" && v["command"] == "echo unit-ok")
+    );
 
-    // Reviewer fetches handoff context and sees real diff + error event + metrics.
+    // Reviewer fetches handoff context and sees real diff + error event + metrics + loop contract.
     let context = call_tool_json(
         &client,
         "get_handoff_context",
@@ -256,6 +296,15 @@ async fn test_full_two_agent_handoff_and_human_gate_loop() {
         .expect("unified_diff");
     assert!(unified_diff.contains("validated"));
     assert_eq!(context["metrics"]["error_count"], 1);
+    assert_eq!(context["proposed_next_step"], "Add boundary unit tests");
+    assert_eq!(context["expected_files"], json!(["app.rs"]));
+    assert_eq!(
+        context["verifications"]
+            .as_array()
+            .expect("context verifications")
+            .len(),
+        2
+    );
     let events = context["events"].as_array().expect("events array");
     assert!(
         events

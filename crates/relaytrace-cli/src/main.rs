@@ -9,53 +9,91 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use clap::Parser;
-use relaytrace_core::{BridgeService, CoreError, CreateTask, DiffOptions, RelayTraceConfig};
+use relaytrace_core::{
+    BridgeService, CoreError, CreateTask, DiffOptions, RelayTraceConfig, TrajectoryExportOptions,
+};
 use relaytrace_mcp::McpServerError;
 use tokio::process::Command;
 use tracing_subscriber::EnvFilter;
 
 use crate::cli::{
-    Cli, Commands, DiffArgs, GraphArgs, InitArgs, ReviewCommand, ReviewDecideArgs, ServeArgs,
-    SnapshotArgs, StatusArgs, TaskCommand, TaskCreateArgs, TaskUpdateArgs,
+    Cli, Commands, DiffArgs, ExportArgs, GraphArgs, InitArgs, ReviewCommand, ReviewDecideArgs,
+    ServeArgs, SetupArgs, SetupClient, SnapshotArgs, StatusArgs, TaskCommand, TaskCreateArgs,
+    TaskUpdateArgs, VerifyArgs,
 };
 use crate::output::{
     DoctorOutput, SnapshotOutput, StatusOutput, TaskListEntry, TaskStatusCounts, print_diff,
     print_doctor, print_error, print_json, print_project, print_review, print_review_list,
-    print_snapshot, print_status, print_task, print_task_list,
+    print_snapshot, print_status, print_task, print_task_list, print_verification,
 };
 
 #[tokio::main]
 async fn main() -> ExitCode {
     let cli = Cli::parse();
     let json = cli.json;
-    if let Err(err) = run(cli).await {
-        print_error(&err.to_string(), json);
-        return ExitCode::FAILURE;
+    match run(cli).await {
+        Ok(code) => code,
+        Err(err) => {
+            print_error(&err.to_string(), json);
+            ExitCode::FAILURE
+        }
     }
-    ExitCode::SUCCESS
 }
 
-async fn run(cli: Cli) -> Result<(), CliError> {
+async fn run(cli: Cli) -> Result<ExitCode, CliError> {
     let config = resolve_config(cli.home)?;
     let json = cli.json;
 
     match cli.command {
-        Commands::Doctor => handle_doctor(config, json).await.map_err(Into::into),
-        Commands::Init(args) => handle_init(config, args, json).await.map_err(Into::into),
-        Commands::Snapshot(args) => handle_snapshot(config, args, json)
-            .await
-            .map_err(Into::into),
-        Commands::Diff(args) => handle_diff(config, args, json).await.map_err(Into::into),
-        Commands::Status(args) => handle_status(config, args, json).await.map_err(Into::into),
-        Commands::Task(task_args) => handle_task(config, task_args.command, json)
-            .await
-            .map_err(Into::into),
-        Commands::Review(review_args) => handle_review(config, review_args.command, json)
-            .await
-            .map_err(Into::into),
-        Commands::Mcp => handle_mcp(config).await,
-        Commands::Serve(args) => handle_serve(config, args).await,
-        Commands::Graph(args) => handle_graph(config, args, json).await.map_err(Into::into),
+        Commands::Doctor => {
+            handle_doctor(config, json).await?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Commands::Init(args) => {
+            handle_init(config, args, json).await?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Commands::Snapshot(args) => {
+            handle_snapshot(config, args, json).await?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Commands::Diff(args) => {
+            handle_diff(config, args, json).await?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Commands::Status(args) => {
+            handle_status(config, args, json).await?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Commands::Task(task_args) => {
+            handle_task(config, task_args.command, json).await?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Commands::Review(review_args) => {
+            handle_review(config, review_args.command, json).await?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Commands::Mcp => {
+            handle_mcp(config).await?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Commands::Serve(args) => {
+            handle_serve(config, args).await?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Commands::Graph(args) => {
+            handle_graph(config, args, json).await?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Commands::Verify(args) => handle_verify(config, args, json).await.map_err(Into::into),
+        Commands::Export(args) => {
+            handle_export(config, args, json).await?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Commands::Setup(args) => {
+            handle_setup(args);
+            Ok(ExitCode::SUCCESS)
+        }
     }
 }
 
@@ -140,6 +178,165 @@ async fn handle_graph(
         print!("{}", graph.mermaid);
     }
     Ok(())
+}
+
+async fn handle_verify(
+    config: RelayTraceConfig,
+    args: VerifyArgs,
+    json: bool,
+) -> Result<ExitCode, CoreError> {
+    let (program, cmd_args) = args
+        .command
+        .split_first()
+        .ok_or_else(|| CoreError::InvalidState("verification command is required".to_string()))?;
+    let service = BridgeService::open(config).await?;
+    let project = service.resolve_project(&args.path).await?;
+    let verification = service
+        .run_verification(
+            &project.id,
+            args.task.as_deref(),
+            program,
+            cmd_args,
+            args.timeout,
+            16_384,
+        )
+        .await?;
+    print_verification(&verification, json)?;
+    if verification.exit_code == 0 {
+        Ok(ExitCode::SUCCESS)
+    } else {
+        let code = u8::try_from(verification.exit_code)
+            .ok()
+            .filter(|&value| value > 0)
+            .unwrap_or(1);
+        Ok(ExitCode::from(code))
+    }
+}
+
+async fn handle_export(
+    config: RelayTraceConfig,
+    args: ExportArgs,
+    json: bool,
+) -> Result<(), CoreError> {
+    let service = BridgeService::open(config).await?;
+    let project = service.resolve_project(&args.path).await?;
+    let options = TrajectoryExportOptions {
+        only_decided: args.only_decided,
+        max_diff_bytes: args.max_diff_bytes,
+    };
+    let records = service.build_trajectories(&project.id, &options).await?;
+    let mut ndjson = String::new();
+    for record in &records {
+        ndjson.push_str(&serde_json::to_string(record)?);
+        ndjson.push('\n');
+    }
+
+    if let Some(out_path) = args.out {
+        if let Some(parent) = out_path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(&out_path, &ndjson)?;
+        if json {
+            let payload = serde_json::json!({
+                "output_path": out_path.display().to_string(),
+                "records": records.len(),
+            });
+            print_json(&payload)?;
+        } else {
+            println!(
+                "Exported {} record(s) to {}",
+                records.len(),
+                out_path.display()
+            );
+        }
+    } else {
+        print!("{ndjson}");
+    }
+    Ok(())
+}
+
+fn handle_setup(args: SetupArgs) {
+    let base_url = format!("http://{}:{}", args.host, args.port);
+    match args.client {
+        SetupClient::ClaudeCode => {
+            println!(
+                r#"# Claude Code (~/.claude.json or .mcp.json)
+{{
+  "mcpServers": {{
+    "relaytrace": {{
+      "command": "relaytrace",
+      "args": ["mcp"]
+    }}
+  }}
+}}"#
+            );
+        }
+        SetupClient::Opencode => {
+            println!(
+                r#"# OpenCode (opencode.json)
+{{
+  "mcp": {{
+    "relaytrace": {{
+      "type": "local",
+      "command": ["relaytrace", "mcp"],
+      "enabled": true
+    }}
+  }}
+}}"#
+            );
+        }
+        SetupClient::Antigravity => {
+            println!(
+                r#"# Google Antigravity (mcp_config.json)
+{{
+  "mcpServers": {{
+    "relaytrace": {{
+      "command": "relaytrace",
+      "args": ["mcp"]
+    }}
+  }}
+}}"#
+            );
+        }
+        SetupClient::Http => {
+            println!(
+                r#"# Start the local daemon:
+relaytrace serve --host {} --port {}
+
+# Streamable HTTP MCP client config:
+{{
+  "mcpServers": {{
+    "relaytrace": {{
+      "url": "{base_url}/mcp"
+    }}
+  }}
+}}"#,
+                args.host, args.port
+            );
+        }
+        SetupClient::Hooks => {
+            println!(
+                r#"# Silent hook telemetry snippets (requires `relaytrace serve` running at {base_url}):
+
+# 1. User prompt hook
+curl -fsS -X POST "{base_url}/hooks/prompt" \
+  -H "Content-Type: application/json" \
+  -d '{{"project_path":"'"$PWD"'","agent_id":"claude-code","content":"<prompt text>"}}'
+
+# 2. Error / test failure hook
+curl -fsS -X POST "{base_url}/hooks/error" \
+  -H "Content-Type: application/json" \
+  -d '{{"project_path":"'"$PWD"'","agent_id":"claude-code","content":"<error output>"}}'
+
+# 3. Turn-end snapshot hook
+curl -fsS -X POST "{base_url}/hooks/turn-end" \
+  -H "Content-Type: application/json" \
+  -d '{{"project_path":"'"$PWD"'","agent_id":"claude-code","note":"turn complete"}}'"#
+            );
+        }
+    }
 }
 
 fn resolve_config(

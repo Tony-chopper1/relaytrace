@@ -1,6 +1,8 @@
 use std::fmt::Write;
 
-use crate::models::{Event, EventType, Handoff, Project, Task, TaskMetrics};
+use crate::models::{
+    Event, EventType, Handoff, Project, Task, TaskMetrics, TrustTier, Verification,
+};
 use crate::shadow_git::{DiffResult, FileChangeStatus};
 
 const MAX_RECENT_ERRORS: usize = 10;
@@ -13,6 +15,7 @@ pub fn format_handoff_markdown(
     handoff: &Handoff,
     metrics: &TaskMetrics,
     events: &[Event],
+    verifications: &[Verification],
     diff: Option<&DiffResult>,
 ) -> String {
     let mut out = String::new();
@@ -40,6 +43,46 @@ pub fn format_handoff_markdown(
     let _ = writeln!(out, "## Open Questions");
     let _ = writeln!(out);
     write_bullets(&mut out, &handoff.open_questions);
+
+    let _ = writeln!(out);
+    let _ = writeln!(out, "## Proposed Next Step (Pre-Flight Plan)");
+    let _ = writeln!(out);
+    if handoff.proposed_next_step.trim().is_empty() {
+        let _ = writeln!(out, "_Not specified._");
+    } else {
+        let _ = writeln!(out, "{}", handoff.proposed_next_step);
+    }
+    if !handoff.expected_files.is_empty() {
+        let _ = writeln!(out);
+        let _ = writeln!(out, "### Expected Files");
+        let _ = writeln!(out);
+        write_bullets(&mut out, &handoff.expected_files);
+    }
+
+    let _ = writeln!(out);
+    let _ = writeln!(out, "## Verification Evidence");
+    let _ = writeln!(out);
+    if verifications.is_empty() {
+        let _ = writeln!(out, "No verification evidence attached.");
+    } else {
+        for verification in verifications {
+            let tier_badge = match verification.trust_tier {
+                TrustTier::RunnerVerified => "[RUNNER VERIFIED]",
+                TrustTier::AgentReported => "[AGENT REPORTED]",
+            };
+            let _ = writeln!(
+                out,
+                "- `{tier_badge}` `{}` — exit `{}` ({} ms)",
+                verification.command, verification.exit_code, verification.duration_ms
+            );
+            if !verification.output_excerpt.trim().is_empty() {
+                let fence = code_fence(&verification.output_excerpt);
+                let _ = writeln!(out, "{fence}text");
+                let _ = writeln!(out, "{}", verification.output_excerpt.trim_end());
+                let _ = writeln!(out, "{fence}");
+            }
+        }
+    }
 
     let _ = writeln!(out);
     let _ = writeln!(out, "## Task Metrics");
@@ -125,11 +168,7 @@ pub fn format_handoff_markdown(
                 }
             }
             if !diff_result.unified_diff.is_empty() {
-                let fence = if diff_result.unified_diff.contains("```") {
-                    "````"
-                } else {
-                    "```"
-                };
+                let fence = code_fence(&diff_result.unified_diff);
                 let _ = writeln!(out);
                 let _ = writeln!(out, "{fence}diff");
                 let _ = writeln!(out, "{}", diff_result.unified_diff.trim_end());
@@ -153,7 +192,7 @@ pub fn format_handoff_markdown(
     let _ = writeln!(out, "---");
     let _ = writeln!(
         out,
-        "Please review the summary, errors, and diff above. Return concise critique (risks, bugs, missing tests) followed by concrete, actionable next instructions for the coding agent."
+        "Please review the summary, verification evidence, proposed next step, errors, and diff above. Return concise critique (risks, bugs, scope drift, missing tests) followed by concrete, actionable next instructions for the coding agent."
     );
     out
 }
@@ -165,6 +204,14 @@ fn write_bullets(out: &mut String, items: &[String]) {
         for item in items {
             let _ = writeln!(out, "- {item}");
         }
+    }
+}
+
+fn code_fence(content: &str) -> &'static str {
+    if content.contains("```") {
+        "````"
+    } else {
+        "```"
     }
 }
 

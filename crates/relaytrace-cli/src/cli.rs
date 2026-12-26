@@ -54,6 +54,78 @@ pub enum Commands {
 
     /// Generate a project overview or task drilldown Mermaid lineage graph.
     Graph(GraphArgs),
+
+    /// Run a verification command and persist runner-verified evidence.
+    Verify(VerifyArgs),
+
+    /// Export handoff/review learning trajectories as NDJSON (`trajectories.jsonl`).
+    Export(ExportArgs),
+
+    /// Print ready-to-paste MCP and hook setup snippets.
+    Setup(SetupArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct VerifyArgs {
+    /// Path to the registered project root directory.
+    #[arg(default_value = ".")]
+    pub path: PathBuf,
+
+    /// Optional task ID to attach verification evidence to (defaults to active task).
+    #[arg(long = "task")]
+    pub task: Option<String>,
+
+    /// Timeout in seconds for the verification command.
+    #[arg(long = "timeout", default_value_t = 120)]
+    pub timeout: u64,
+
+    /// Command and arguments to execute after `--`.
+    #[arg(last = true, required = true, num_args = 1..)]
+    pub command: Vec<String>,
+}
+
+#[derive(Debug, Args)]
+pub struct ExportArgs {
+    /// Path to the registered project root directory.
+    #[arg(default_value = ".")]
+    pub path: PathBuf,
+
+    /// Optional output file path for `trajectories.jsonl`.
+    #[arg(long = "out", value_name = "FILE_PATH")]
+    pub out: Option<PathBuf>,
+
+    /// Export only records with human-decided reviews (approved, edited, rejected).
+    #[arg(long = "only-decided")]
+    pub only_decided: bool,
+
+    /// Maximum byte length of each embedded unified diff.
+    #[arg(long = "max-diff-bytes", default_value_t = 16_384)]
+    pub max_diff_bytes: usize,
+}
+
+#[derive(Debug, Args)]
+pub struct SetupArgs {
+    /// Client or integration snippet to print.
+    #[arg(long, value_enum, default_value_t = SetupClient::ClaudeCode)]
+    pub client: SetupClient,
+
+    /// Host IP for HTTP and hook endpoints.
+    #[arg(long, default_value = "127.0.0.1")]
+    pub host: IpAddr,
+
+    /// Port for HTTP and hook endpoints.
+    #[arg(long, default_value_t = 4317)]
+    pub port: u16,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+#[value(rename_all = "kebab-case")]
+pub enum SetupClient {
+    ClaudeCode,
+    Opencode,
+    Antigravity,
+    Http,
+    Hooks,
 }
 
 #[derive(Debug, Args)]

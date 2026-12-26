@@ -10,8 +10,8 @@ use uuid::Uuid;
 use crate::error::CoreError;
 use crate::models::{
     CreateHandoff, CreateReview, CreateTask, EdgeRelation, Event, EventType, GraphEdge, Handoff,
-    HumanStatus, NewGraphEdge, NodeType, Project, RecordEvent, RecordSnapshot, Review, Snapshot,
-    Task, TaskMetrics, TaskStatus, TelemetrySource,
+    HumanStatus, NewGraphEdge, NodeType, Project, RecordEvent, RecordSnapshot, RecordVerification,
+    Review, Snapshot, Task, TaskMetrics, TaskStatus, TelemetrySource, TrustTier, Verification,
 };
 
 const INSERT_PROJECT_SQL: &str = "INSERT INTO projects (id, name, root_path, shadow_repo_path, created_at) \
@@ -70,23 +70,47 @@ const SELECT_LATEST_PROMPT_BY_TASK_SQL: &str = "SELECT id, project_id, task_id, 
      WHERE task_id = ? AND event_type = 'prompt' ORDER BY created_at DESC, rowid DESC LIMIT 1";
 
 const INSERT_HANDOFF_SQL: &str = "INSERT INTO handoffs \
-     (id, project_id, task_id, from_agent, before_snapshot_id, after_snapshot_id, summary, decisions_json, open_questions_json, created_at) \
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+     (id, project_id, task_id, from_agent, before_snapshot_id, after_snapshot_id, summary, \
+     decisions_json, open_questions_json, proposed_next_step, expected_files_json, created_at) \
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 const SELECT_HANDOFF_BY_ID_SQL: &str = "SELECT id, project_id, task_id, from_agent, \
-     before_snapshot_id, after_snapshot_id, summary, decisions_json, open_questions_json, created_at \
+     before_snapshot_id, after_snapshot_id, summary, decisions_json, open_questions_json, \
+     proposed_next_step, expected_files_json, created_at \
      FROM handoffs WHERE id = ?";
 const LIST_HANDOFFS_BY_TASK_SQL: &str = "SELECT id, project_id, task_id, from_agent, \
-     before_snapshot_id, after_snapshot_id, summary, decisions_json, open_questions_json, created_at \
+     before_snapshot_id, after_snapshot_id, summary, decisions_json, open_questions_json, \
+     proposed_next_step, expected_files_json, created_at \
      FROM handoffs WHERE task_id = ? ORDER BY created_at ASC, rowid ASC";
 const SELECT_LATEST_HANDOFF_BY_TASK_SQL: &str = "SELECT id, project_id, task_id, from_agent, \
-     before_snapshot_id, after_snapshot_id, summary, decisions_json, open_questions_json, created_at \
+     before_snapshot_id, after_snapshot_id, summary, decisions_json, open_questions_json, \
+     proposed_next_step, expected_files_json, created_at \
      FROM handoffs WHERE task_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1";
 const SELECT_LATEST_HANDOFF_BY_PROJECT_SQL: &str = "SELECT id, project_id, task_id, from_agent, \
-     before_snapshot_id, after_snapshot_id, summary, decisions_json, open_questions_json, created_at \
+     before_snapshot_id, after_snapshot_id, summary, decisions_json, open_questions_json, \
+     proposed_next_step, expected_files_json, created_at \
      FROM handoffs WHERE project_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1";
 const LIST_HANDOFFS_BY_PROJECT_SQL: &str = "SELECT id, project_id, task_id, from_agent, \
-     before_snapshot_id, after_snapshot_id, summary, decisions_json, open_questions_json, created_at \
+     before_snapshot_id, after_snapshot_id, summary, decisions_json, open_questions_json, \
+     proposed_next_step, expected_files_json, created_at \
      FROM handoffs WHERE project_id = ? ORDER BY created_at DESC, rowid DESC";
+
+const INSERT_VERIFICATION_SQL: &str = "INSERT INTO verifications \
+     (id, project_id, task_id, handoff_id, command, exit_code, output_excerpt, trust_tier, duration_ms, created_at) \
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+const SELECT_VERIFICATION_BY_ID_SQL: &str = "SELECT id, project_id, task_id, handoff_id, command, \
+     exit_code, output_excerpt, trust_tier, duration_ms, created_at \
+     FROM verifications WHERE id = ?";
+const ATTACH_UNLINKED_VERIFICATIONS_SQL: &str = "UPDATE verifications \
+     SET handoff_id = ? WHERE task_id = ? AND handoff_id IS NULL";
+const LIST_VERIFICATIONS_BY_HANDOFF_SQL: &str = "SELECT id, project_id, task_id, handoff_id, command, \
+     exit_code, output_excerpt, trust_tier, duration_ms, created_at \
+     FROM verifications WHERE handoff_id = ? ORDER BY created_at ASC, rowid ASC";
+const LIST_VERIFICATIONS_BY_TASK_SQL: &str = "SELECT id, project_id, task_id, handoff_id, command, \
+     exit_code, output_excerpt, trust_tier, duration_ms, created_at \
+     FROM verifications WHERE task_id = ? ORDER BY created_at ASC, rowid ASC";
+const LIST_VERIFICATIONS_BY_PROJECT_SQL: &str = "SELECT id, project_id, task_id, handoff_id, command, \
+     exit_code, output_excerpt, trust_tier, duration_ms, created_at \
+     FROM verifications WHERE project_id = ? ORDER BY created_at ASC, rowid ASC";
 
 const INSERT_REVIEW_SQL: &str = "INSERT INTO reviews \
      (id, handoff_id, reviewer_agent, feedback, proposed_instructions, human_status, human_final_instructions, resolved_snapshot_id, created_at, reviewed_at) \
@@ -445,6 +469,7 @@ impl Database {
         let created_at = now_rfc3339();
         let decisions_json = serde_json::to_string(&input.decisions)?;
         let open_questions_json = serde_json::to_string(&input.open_questions)?;
+        let expected_files_json = serde_json::to_string(&input.expected_files)?;
         sqlx::query(INSERT_HANDOFF_SQL)
             .bind(&id)
             .bind(&input.project_id)
@@ -455,6 +480,8 @@ impl Database {
             .bind(&input.summary)
             .bind(&decisions_json)
             .bind(&open_questions_json)
+            .bind(&input.proposed_next_step)
+            .bind(&expected_files_json)
             .bind(&created_at)
             .execute(&self.pool)
             .await?;
@@ -506,6 +533,81 @@ impl Database {
         project_id: &str,
     ) -> Result<Vec<Handoff>, CoreError> {
         let rows = sqlx::query_as::<_, HandoffRow>(LIST_HANDOFFS_BY_PROJECT_SQL)
+            .bind(project_id)
+            .fetch_all(&self.pool)
+            .await?;
+        rows.into_iter().map(TryInto::try_into).collect()
+    }
+
+    pub async fn record_verification(
+        &self,
+        input: RecordVerification,
+    ) -> Result<Verification, CoreError> {
+        let id = new_id();
+        let created_at = now_rfc3339();
+        sqlx::query(INSERT_VERIFICATION_SQL)
+            .bind(&id)
+            .bind(&input.project_id)
+            .bind(&input.task_id)
+            .bind(&input.handoff_id)
+            .bind(&input.command)
+            .bind(input.exit_code)
+            .bind(&input.output_excerpt)
+            .bind(input.trust_tier.as_str())
+            .bind(input.duration_ms)
+            .bind(&created_at)
+            .execute(&self.pool)
+            .await?;
+
+        let row = sqlx::query_as::<_, VerificationRow>(SELECT_VERIFICATION_BY_ID_SQL)
+            .bind(&id)
+            .fetch_optional(&self.pool)
+            .await?
+            .ok_or_else(|| CoreError::NotFound(format!("verification {id}")))?;
+        row.try_into()
+    }
+
+    /// Attaches all unlinked verifications for `task_id` to `handoff_id`.
+    pub async fn attach_unlinked_verifications_to_handoff(
+        &self,
+        task_id: &str,
+        handoff_id: &str,
+    ) -> Result<u64, CoreError> {
+        let result = sqlx::query(ATTACH_UNLINKED_VERIFICATIONS_SQL)
+            .bind(handoff_id)
+            .bind(task_id)
+            .execute(&self.pool)
+            .await?;
+        Ok(result.rows_affected())
+    }
+
+    pub async fn list_verifications_for_handoff(
+        &self,
+        handoff_id: &str,
+    ) -> Result<Vec<Verification>, CoreError> {
+        let rows = sqlx::query_as::<_, VerificationRow>(LIST_VERIFICATIONS_BY_HANDOFF_SQL)
+            .bind(handoff_id)
+            .fetch_all(&self.pool)
+            .await?;
+        rows.into_iter().map(TryInto::try_into).collect()
+    }
+
+    pub async fn list_verifications_for_task(
+        &self,
+        task_id: &str,
+    ) -> Result<Vec<Verification>, CoreError> {
+        let rows = sqlx::query_as::<_, VerificationRow>(LIST_VERIFICATIONS_BY_TASK_SQL)
+            .bind(task_id)
+            .fetch_all(&self.pool)
+            .await?;
+        rows.into_iter().map(TryInto::try_into).collect()
+    }
+
+    pub async fn list_verifications_for_project(
+        &self,
+        project_id: &str,
+    ) -> Result<Vec<Verification>, CoreError> {
+        let rows = sqlx::query_as::<_, VerificationRow>(LIST_VERIFICATIONS_BY_PROJECT_SQL)
             .bind(project_id)
             .fetch_all(&self.pool)
             .await?;
@@ -847,6 +949,8 @@ struct HandoffRow {
     summary: String,
     decisions_json: String,
     open_questions_json: String,
+    proposed_next_step: String,
+    expected_files_json: String,
     created_at: String,
 }
 
@@ -856,6 +960,7 @@ impl TryFrom<HandoffRow> for Handoff {
     fn try_from(row: HandoffRow) -> Result<Self, Self::Error> {
         let decisions = serde_json::from_str(&row.decisions_json)?;
         let open_questions = serde_json::from_str(&row.open_questions_json)?;
+        let expected_files = serde_json::from_str(&row.expected_files_json)?;
         Ok(Self {
             id: row.id,
             project_id: row.project_id,
@@ -866,6 +971,41 @@ impl TryFrom<HandoffRow> for Handoff {
             summary: row.summary,
             decisions,
             open_questions,
+            proposed_next_step: row.proposed_next_step,
+            expected_files,
+            created_at: row.created_at,
+        })
+    }
+}
+
+#[derive(FromRow)]
+struct VerificationRow {
+    id: String,
+    project_id: String,
+    task_id: Option<String>,
+    handoff_id: Option<String>,
+    command: String,
+    exit_code: i64,
+    output_excerpt: String,
+    trust_tier: String,
+    duration_ms: i64,
+    created_at: String,
+}
+
+impl TryFrom<VerificationRow> for Verification {
+    type Error = CoreError;
+
+    fn try_from(row: VerificationRow) -> Result<Self, Self::Error> {
+        Ok(Self {
+            id: row.id,
+            project_id: row.project_id,
+            task_id: row.task_id,
+            handoff_id: row.handoff_id,
+            command: row.command,
+            exit_code: row.exit_code,
+            output_excerpt: row.output_excerpt,
+            trust_tier: TrustTier::from_str(&row.trust_tier)?,
+            duration_ms: row.duration_ms,
             created_at: row.created_at,
         })
     }

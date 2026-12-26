@@ -268,3 +268,83 @@ fn test_cli_graph_mermaid_and_json() {
             .starts_with("graph TD")
     );
 }
+
+#[test]
+fn test_cli_verify_export_and_setup() {
+    let temp = TempDirGuard::new("verify-export-setup");
+    let home = temp.path.join("home");
+    let repo = temp.path.join("cli-loop-proj");
+    std::fs::create_dir_all(&repo).expect("create project dir");
+    let repo_arg = repo.to_string_lossy().into_owned();
+
+    let _ = run_cli_json(&home, &["init", &repo_arg, "--json"]);
+    let task = run_cli_json(
+        &home,
+        &[
+            "task",
+            "create",
+            "--title",
+            "CLI verify",
+            "--goal",
+            "Run verification command",
+            "--project",
+            &repo_arg,
+            "--json",
+        ],
+    );
+    let task_id = task["id"].as_str().expect("task id");
+    let _ = run_cli_json(
+        &home,
+        &[
+            "task",
+            "update",
+            task_id,
+            "--status",
+            "in_progress",
+            "--progress",
+            "30",
+            "--json",
+        ],
+    );
+
+    let pass = run_cli_json(
+        &home,
+        &["verify", &repo_arg, "--json", "--", "git", "--version"],
+    );
+    assert_eq!(pass["trust_tier"], "runner_verified");
+    assert_eq!(pass["exit_code"], 0);
+    assert_eq!(pass["task_id"], task_id);
+
+    let fail_output = run_cli(
+        &home,
+        &[
+            "verify",
+            &repo_arg,
+            "--json",
+            "--",
+            "git",
+            "rev-parse",
+            "--verify",
+            "does-not-exist-xyz",
+        ],
+    );
+    assert!(!fail_output.status.success());
+    let fail_json: Value =
+        serde_json::from_slice(&fail_output.stdout).expect("parse failed verify json");
+    assert_eq!(fail_json["trust_tier"], "runner_verified");
+    assert_ne!(fail_json["exit_code"], 0);
+
+    let export_out = run_cli(&home, &["export", &repo_arg, "--only-decided"]);
+    assert!(
+        export_out.status.success(),
+        "export failed: {}",
+        String::from_utf8_lossy(&export_out.stderr)
+    );
+    assert_eq!(String::from_utf8_lossy(&export_out.stdout).trim(), "");
+
+    let setup_out = run_cli(&home, &["setup", "--client", "antigravity"]);
+    assert!(setup_out.status.success());
+    let setup_text = String::from_utf8_lossy(&setup_out.stdout);
+    assert!(setup_text.contains("mcpServers"));
+    assert!(setup_text.contains("relaytrace"));
+}

@@ -113,6 +113,14 @@ string_enum! {
     }
 }
 
+string_enum! {
+    /// Trust tier distinguishing runner-executed verification commands from agent claims.
+    pub enum TrustTier {
+        RunnerVerified => "runner_verified",
+        AgentReported => "agent_reported",
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Project {
     pub id: String,
@@ -204,6 +212,8 @@ pub struct Handoff {
     pub summary: String,
     pub decisions: Vec<String>,
     pub open_questions: Vec<String>,
+    pub proposed_next_step: String,
+    pub expected_files: Vec<String>,
     pub created_at: String,
 }
 
@@ -217,6 +227,34 @@ pub struct CreateHandoff {
     pub summary: String,
     pub decisions: Vec<String>,
     pub open_questions: Vec<String>,
+    pub proposed_next_step: String,
+    pub expected_files: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Verification {
+    pub id: String,
+    pub project_id: String,
+    pub task_id: Option<String>,
+    pub handoff_id: Option<String>,
+    pub command: String,
+    pub exit_code: i64,
+    pub output_excerpt: String,
+    pub trust_tier: TrustTier,
+    pub duration_ms: i64,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecordVerification {
+    pub project_id: String,
+    pub task_id: Option<String>,
+    pub handoff_id: Option<String>,
+    pub command: String,
+    pub exit_code: i64,
+    pub output_excerpt: String,
+    pub trust_tier: TrustTier,
+    pub duration_ms: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

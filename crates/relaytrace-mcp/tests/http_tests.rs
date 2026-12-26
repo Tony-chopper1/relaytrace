@@ -319,6 +319,8 @@ async fn test_web_handoff_packet_and_http_human_gate() {
             summary: "Changed signature to checked_add".to_string(),
             decisions: vec!["return Option<i32>".to_string()],
             open_questions: vec!["update callers?".to_string()],
+            proposed_next_step: "Add unit tests for overflow".to_string(),
+            expected_files: vec!["calc.rs".to_string()],
         })
         .await
         .expect("create handoff");
@@ -449,6 +451,83 @@ async fn test_web_handoff_packet_and_http_human_gate() {
             .as_str()
             .expect("unified_diff")
             .contains("checked_add")
+    );
+
+    // Run verification via HTTP, attach to handoff, and check verifications + trajectories NDJSON.
+    let verify_resp = server
+        .client
+        .post(format!(
+            "{}/api/projects/{}/verify",
+            server.base_url, project.id
+        ))
+        .json(&json!({
+            "task_id": task.id,
+            "program": "git",
+            "args": ["--version"]
+        }))
+        .send()
+        .await
+        .expect("POST verify");
+    assert_eq!(verify_resp.status(), StatusCode::CREATED);
+    let verify_json: Value = verify_resp.json().await.expect("parse verify");
+    assert_eq!(verify_json["trust_tier"], "runner_verified");
+    assert_eq!(verify_json["exit_code"], 0);
+
+    let attached = server
+        .service
+        .db()
+        .attach_unlinked_verifications_to_handoff(&task.id, &handoff.id)
+        .await
+        .expect("attach verification to handoff");
+    assert_eq!(attached, 1);
+
+    let verifications_resp = server
+        .client
+        .get(format!(
+            "{}/api/handoffs/{}/verifications",
+            server.base_url, handoff.id
+        ))
+        .send()
+        .await
+        .expect("GET verifications");
+    assert_eq!(verifications_resp.status(), StatusCode::OK);
+    let verifications: Value = verifications_resp
+        .json()
+        .await
+        .expect("parse verifications");
+    assert_eq!(
+        verifications.as_array().expect("verifications array").len(),
+        1
+    );
+
+    let traj_resp = server
+        .client
+        .get(format!(
+            "{}/api/projects/{}/trajectories?only_decided=true",
+            server.base_url, project.id
+        ))
+        .send()
+        .await
+        .expect("GET trajectories");
+    assert_eq!(traj_resp.status(), StatusCode::OK);
+    assert!(
+        traj_resp
+            .headers()
+            .get("content-type")
+            .and_then(|v| v.to_str().ok())
+            .is_some_and(|ct| ct.starts_with("application/x-ndjson"))
+    );
+    let ndjson = traj_resp.text().await.expect("trajectories text");
+    let lines: Vec<&str> = ndjson.lines().collect();
+    assert_eq!(lines.len(), 1);
+    let rec: Value = serde_json::from_str(lines[0]).expect("parse trajectory jsonl line");
+    assert_eq!(rec["human_gate"]["human_status"], "edited");
+    assert_eq!(
+        rec["signal"]["verifications"]
+            .as_array()
+            .expect("verif")
+            .len(),
+        1
     );
 
     server.stop().await;

@@ -255,6 +255,8 @@ async fn test_task_drilldown_and_auto_linking() {
             summary: "Guarded empty slice".to_string(),
             decisions: vec!["return empty slice".to_string()],
             open_questions: vec![],
+            proposed_next_step: "Add property test".to_string(),
+            expected_files: vec!["lexer.rs".to_string()],
         })
         .await
         .expect("create handoff");

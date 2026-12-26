@@ -1,5 +1,6 @@
 use relaytrace_core::{
     DiffResult, Event, FileChange, Handoff, Project, Review, Snapshot, Task, TaskMetrics,
+    Verification,
 };
 use rmcp::schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -50,6 +51,17 @@ pub struct LogActivityParams {
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+pub struct AgentEvidenceInput {
+    /// Command executed or claimed by the agent.
+    pub command: String,
+    /// Exit code reported by the agent.
+    pub exit_code: i32,
+    /// Output excerpt reported by the agent.
+    pub output_excerpt: String,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 pub struct SubmitHandoffParams {
     /// Path to the registered project root directory.
     pub project_path: String,
@@ -67,6 +79,12 @@ pub struct SubmitHandoffParams {
     pub before_snapshot_id: Option<String>,
     /// Optional updated completion percentage (0-100).
     pub progress_pct: Option<i64>,
+    /// Pre-flight plan describing the proposed next step.
+    pub proposed_next_step: Option<String>,
+    /// Files expected to be touched in the next step.
+    pub expected_files: Option<Vec<String>>,
+    /// Self-reported command evidence (always stored strictly as `agent_reported`).
+    pub evidence: Option<Vec<AgentEvidenceInput>>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
@@ -162,6 +180,7 @@ pub struct SubmitHandoffResponse {
     pub after_snapshot: Snapshot,
     pub diff_stat: String,
     pub files_changed: Vec<FileChange>,
+    pub verifications: Vec<Verification>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -171,6 +190,9 @@ pub struct HandoffContextResponse {
     pub diff: Option<DiffResult>,
     pub events: Vec<Event>,
     pub metrics: TaskMetrics,
+    pub verifications: Vec<Verification>,
+    pub proposed_next_step: String,
+    pub expected_files: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
