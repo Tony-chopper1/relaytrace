@@ -13,18 +13,18 @@ const MAX_TITLE_CHARS: usize = 48;
 const MAX_SNIPPET_CHARS: usize = 56;
 
 const MERMAID_STYLE_DEFS: &[&str] = &[
-    "classDef done fill:#065f46,stroke:#10b981,color:#ecfdf5,stroke-width:2px",
-    "classDef in_progress fill:#1e3a8a,stroke:#3b82f6,color:#eff6ff,stroke-width:2px",
-    "classDef in_review fill:#4c1d95,stroke:#8b5cf6,color:#f5f3ff,stroke-width:2px",
-    "classDef blocked fill:#991b1b,stroke:#ef4444,color:#fef2f2,stroke-width:2px",
-    "classDef open fill:#1f2937,stroke:#6b7280,color:#f3f4f6,stroke-width:1.5px",
-    "classDef prompt_node fill:#312e81,stroke:#818cf8,color:#eef2ff,stroke-width:1.5px",
-    "classDef error_node fill:#9f1239,stroke:#fb7185,color:#fff1f2,stroke-width:2px",
-    "classDef handoff_node fill:#3b0764,stroke:#a855f7,color:#faf5ff,stroke-width:2px",
-    "classDef review_pending fill:#78350f,stroke:#f59e0b,color:#fffbeb,stroke-width:2px",
-    "classDef review_approved fill:#064e3b,stroke:#34d399,color:#ecfdf5,stroke-width:2px",
-    "classDef review_rejected fill:#991b1b,stroke:#f87171,color:#fef2f2,stroke-width:2px",
-    "classDef snapshot_node fill:#0f172a,stroke:#38bdf8,color:#e0f2fe,stroke-width:1.5px",
+    "classDef done fill:#0c0c0f,stroke:#34d399,color:#f4f4f5,stroke-width:2px",
+    "classDef in_progress fill:#141418,stroke:#e4e4e7,color:#f4f4f5,stroke-width:2px",
+    "classDef in_review fill:#1c1c22,stroke:#a1a1aa,color:#f4f4f5,stroke-width:2px",
+    "classDef blocked fill:#0c0c0f,stroke:#f87171,color:#f4f4f5,stroke-width:2px",
+    "classDef open fill:#101014,stroke:#52525b,color:#f4f4f5,stroke-width:1.5px",
+    "classDef prompt_node fill:#141418,stroke:#a1a1aa,color:#f4f4f5,stroke-width:1.5px",
+    "classDef error_node fill:#0c0c0f,stroke:#f87171,color:#f4f4f5,stroke-width:2px",
+    "classDef handoff_node fill:#1c1c22,stroke:#d4d4d8,color:#f4f4f5,stroke-width:2px",
+    "classDef review_pending fill:#141418,stroke:#a1a1aa,color:#f4f4f5,stroke-width:2px",
+    "classDef review_approved fill:#0c0c0f,stroke:#34d399,color:#f4f4f5,stroke-width:2px",
+    "classDef review_rejected fill:#0c0c0f,stroke:#f87171,color:#f4f4f5,stroke-width:2px",
+    "classDef snapshot_node fill:#101014,stroke:#52525b,color:#f4f4f5,stroke-width:1.5px",
 ];
 
 /// Zoom level requested for graph generation.

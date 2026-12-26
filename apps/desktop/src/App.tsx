@@ -342,7 +342,7 @@ export function App() {
   ]);
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#080b14] text-slate-100">
+    <div className="flex h-screen w-screen overflow-hidden bg-[#050506] text-zinc-100">
       <Sidebar
         projects={projects}
         selectedProjectId={selectedProjectId}
@@ -368,32 +368,32 @@ export function App() {
         {errorBanner && (
           <div
             role="alert"
-            className="flex items-center justify-between gap-2 border-b border-red-500/40 bg-red-500/15 px-5 py-2 text-xs text-red-200"
+            className="flex items-center justify-between gap-2 border-b border-[#7f1d1d] bg-[rgba(239,68,68,0.08)] px-5 py-2 text-xs text-[#f87171]"
           >
             <span className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+              <AlertCircle className="h-4 w-4 shrink-0 text-[#f87171]" />
               {errorBanner}
             </span>
             <button
               type="button"
               onClick={() => setErrorBanner(null)}
-              className="rounded px-2 py-0.5 text-[11px] hover:bg-red-500/20"
+              className="rounded border border-[#7f1d1d] px-2 py-0.5 text-[11px] text-[#f87171] hover:bg-[rgba(239,68,68,0.14)]"
             >
               Dismiss
             </button>
           </div>
         )}
 
-        <main className="min-h-0 flex-1 overflow-hidden">
+        <main className="bg-tech-grid min-h-0 flex-1 overflow-hidden">
           {loading ? (
-            <div className="flex h-full items-center justify-center text-xs text-slate-400">
+            <div className="flex h-full items-center justify-center text-xs text-zinc-400">
               Loading RelayTrace workspace...
             </div>
           ) : !overview ? (
             <div className="flex h-full items-center justify-center p-8">
-              <div className="max-w-md rounded-xl border border-dashed border-[#26314d] bg-[#101524] p-6 text-center">
-                <h1 className="text-sm font-semibold text-slate-100">Welcome to RelayTrace</h1>
-                <p className="mt-2 text-xs text-slate-400">
+              <div className="bg-carbon-panel max-w-md rounded-xl border border-dashed border-[#363640] p-6 text-center">
+                <h1 className="text-sm font-semibold text-zinc-100">Welcome to RelayTrace</h1>
+                <p className="mt-2 text-xs text-zinc-400">
                   Register a local project folder from the sidebar to start capturing Shadow Git
                   snapshots and gating AI agent handoffs.
                 </p>
@@ -445,20 +445,37 @@ export function App() {
           )}
         </main>
 
-        <footer className="flex h-9 shrink-0 items-center justify-between border-t border-[#26314d] bg-[#101524] px-5 text-[10px] text-slate-400">
+        <footer className="flex h-9 shrink-0 items-center justify-between border-t border-[#24242b] bg-[#0a0a0d] px-5 text-[10px] text-zinc-400">
           <div className="flex items-center gap-2">
-            <Keyboard className="h-3.5 w-3.5 text-violet-400" />
+            <Keyboard className="h-3.5 w-3.5 text-zinc-300" />
             <span>
-              <kbd className="rounded border border-[#26314d] bg-[#080b14] px-1">1-4</kbd> Tabs ·{" "}
-              <kbd className="rounded border border-[#26314d] bg-[#080b14] px-1">j/k</kbd> Navigate
-              · <kbd className="rounded border border-[#26314d] bg-[#080b14] px-1">A</kbd> Approve ·{" "}
-              <kbd className="rounded border border-[#26314d] bg-[#080b14] px-1">E</kbd> Edit ·{" "}
-              <kbd className="rounded border border-[#26314d] bg-[#080b14] px-1">R</kbd> Reject ·{" "}
-              <kbd className="rounded border border-[#26314d] bg-[#080b14] px-1">Ctrl+R</kbd>{" "}
+              <kbd className="rounded border border-[#24242b] bg-[#050506] px-1 text-zinc-300">
+                1-4
+              </kbd>{" "}
+              Tabs ·{" "}
+              <kbd className="rounded border border-[#24242b] bg-[#050506] px-1 text-zinc-300">
+                j/k
+              </kbd>{" "}
+              Navigate ·{" "}
+              <kbd className="rounded border border-[#24242b] bg-[#050506] px-1 text-zinc-300">
+                A
+              </kbd>{" "}
+              Approve ·{" "}
+              <kbd className="rounded border border-[#24242b] bg-[#050506] px-1 text-zinc-300">
+                E
+              </kbd>{" "}
+              Edit ·{" "}
+              <kbd className="rounded border border-[#24242b] bg-[#050506] px-1 text-zinc-300">
+                R
+              </kbd>{" "}
+              Reject ·{" "}
+              <kbd className="rounded border border-[#24242b] bg-[#050506] px-1 text-zinc-300">
+                Ctrl+R
+              </kbd>{" "}
               Refresh
             </span>
           </div>
-          <span className="font-mono-code text-slate-500">Low-GPU Obsidian UI</span>
+          <span className="font-mono-code text-zinc-500">Monochrome · Low-GPU</span>
         </footer>
       </div>
 
@@ -468,14 +485,14 @@ export function App() {
           aria-live="polite"
           className={`fixed right-5 bottom-12 z-50 flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium ${
             toast.tone === "success"
-              ? "border-emerald-500/50 bg-[#0d1f1b] text-emerald-200"
-              : "border-red-500/50 bg-[#231015] text-red-200"
+              ? "border-[#065f46] bg-[#101014] text-[#34d399]"
+              : "border-[#7f1d1d] bg-[#101014] text-[#f87171]"
           }`}
         >
           {toast.tone === "success" ? (
-            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+            <CheckCircle2 className="h-4 w-4 text-[#34d399]" />
           ) : (
-            <AlertCircle className="h-4 w-4 text-red-400" />
+            <AlertCircle className="h-4 w-4 text-[#f87171]" />
           )}
           {toast.message}
         </div>

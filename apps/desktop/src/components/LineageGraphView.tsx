@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import mermaid from "mermaid";
 import {
   AlertCircle,
   ArrowLeft,
@@ -13,28 +12,40 @@ import {
 import { formatIpcError, getProjectGraph } from "../lib/ipc";
 import type { GraphOutput, TaskWithMetricsDto } from "../lib/types";
 
-let mermaidInitialized = false;
+type MermaidApi = typeof import("mermaid").default;
+
+let mermaidLoader: Promise<MermaidApi> | null = null;
 let renderCounter = 0;
 
-function ensureMermaidInit() {
-  if (mermaidInitialized) return;
-  mermaid.initialize({
-    startOnLoad: false,
-    securityLevel: "strict",
-    theme: "dark",
-    themeVariables: {
-      darkMode: true,
-      background: "#080b14",
-      primaryColor: "#1e3a8a",
-      primaryTextColor: "#eff6ff",
-      primaryBorderColor: "#3b82f6",
-      secondaryColor: "#4c1d95",
-      tertiaryColor: "#0f172a",
-      lineColor: "#64748b",
-      fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
-    },
-  });
-  mermaidInitialized = true;
+function loadMermaid(): Promise<MermaidApi> {
+  if (!mermaidLoader) {
+    mermaidLoader = import("mermaid")
+      .then((mod) => {
+        const mermaid = mod.default;
+        mermaid.initialize({
+          startOnLoad: false,
+          securityLevel: "strict",
+          theme: "dark",
+          themeVariables: {
+            darkMode: true,
+            background: "#080b14",
+            primaryColor: "#1e3a8a",
+            primaryTextColor: "#eff6ff",
+            primaryBorderColor: "#3b82f6",
+            secondaryColor: "#4c1d95",
+            tertiaryColor: "#0f172a",
+            lineColor: "#64748b",
+            fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+          },
+        });
+        return mermaid;
+      })
+      .catch((err: unknown) => {
+        mermaidLoader = null;
+        throw err;
+      });
+  }
+  return mermaidLoader;
 }
 
 interface LineageGraphViewProps {
@@ -107,13 +118,12 @@ export function LineageGraphView({ projectId, tasks, onNotify }: LineageGraphVie
     }
 
     let cancelled = false;
-    ensureMermaidInit();
     renderCounter += 1;
     const renderId = `rt-mermaid-${renderCounter}`;
     setRenderError(null);
 
-    mermaid
-      .render(renderId, graph.mermaid)
+    loadMermaid()
+      .then((mermaid) => mermaid.render(renderId, graph.mermaid))
       .then(({ svg }) => {
         if (cancelled || !svgContainerRef.current) return;
         svgContainerRef.current.innerHTML = svg;

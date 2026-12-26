@@ -59,14 +59,14 @@ export function ApprovalQueueView({
   if (pendingReviews.length === 0) {
     return (
       <div className="flex h-full flex-col gap-5 overflow-y-auto p-6">
-        <div className="rounded-xl border border-emerald-500/35 bg-[#101524] p-5">
+        <div className="bg-carbon-panel rounded-xl border border-[#24242b] p-5">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-emerald-500/40 bg-emerald-500/15">
-              <CheckCircle2 className="h-5 w-5 text-emerald-400" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#065f46] bg-[rgba(16,185,129,0.08)]">
+              <CheckCircle2 className="h-5 w-5 text-[#34d399]" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-slate-100">Human Gate Queue Clear</h2>
-              <p className="text-xs text-slate-400">
+              <h2 className="text-sm font-semibold text-zinc-100">Human Gate Queue Clear</h2>
+              <p className="text-xs text-zinc-400">
                 No reviewer proposals are waiting for approval. Recent handoffs and task metrics
                 appear below.
               </p>
@@ -75,38 +75,38 @@ export function ApprovalQueueView({
         </div>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <section className="rounded-xl border border-[#26314d] bg-[#101524] p-4">
-            <h3 className="mb-3 text-xs font-semibold tracking-wider text-slate-300 uppercase">
+          <section className="rounded-xl border border-[#24242b] bg-[#101014] p-4">
+            <h3 className="mb-3 text-xs font-semibold tracking-wider text-zinc-300 uppercase">
               Recent Handoffs ({recentHandoffs.length})
             </h3>
             {recentHandoffs.length === 0 ? (
-              <p className="text-xs text-slate-400">No handoffs recorded yet.</p>
+              <p className="text-xs text-zinc-400">No handoffs recorded yet.</p>
             ) : (
               <ul className="space-y-2">
                 {recentHandoffs.map((item) => (
                   <li
                     key={item.handoff.id}
-                    className="rounded-lg border border-[#26314d] bg-[#171e31] p-3"
+                    className="rounded-lg border border-[#24242b] bg-[#16161b] p-3"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-xs font-semibold text-slate-100">
+                      <span className="truncate text-xs font-semibold text-zinc-100">
                         {item.task_title}
                       </span>
                       <span
                         className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${
                           item.verification_total > 0 &&
                           item.verification_passed === item.verification_total
-                            ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                            : "border-[#26314d] bg-[#080b14] text-slate-300"
+                            ? "border-[#065f46] bg-[rgba(16,185,129,0.08)] text-[#34d399]"
+                            : "border-[#24242b] bg-[#050506] text-zinc-300"
                         }`}
                       >
                         checks {item.verification_passed}/{item.verification_total}
                       </span>
                     </div>
-                    <p className="mt-1 line-clamp-2 text-xs text-slate-400">
+                    <p className="mt-1 line-clamp-2 text-xs text-zinc-400">
                       {item.handoff.summary}
                     </p>
-                    <div className="mt-2 flex items-center gap-3 text-[10px] text-slate-400">
+                    <div className="mt-2 flex items-center gap-3 text-[10px] text-zinc-500">
                       <span>from {item.handoff.from_agent}</span>
                       <span>{item.runner_verified_count} runner-verified</span>
                     </div>
@@ -116,31 +116,31 @@ export function ApprovalQueueView({
             )}
           </section>
 
-          <section className="rounded-xl border border-[#26314d] bg-[#101524] p-4">
-            <h3 className="mb-3 text-xs font-semibold tracking-wider text-slate-300 uppercase">
+          <section className="rounded-xl border border-[#24242b] bg-[#101014] p-4">
+            <h3 className="mb-3 text-xs font-semibold tracking-wider text-zinc-300 uppercase">
               Tasks ({tasks.length})
             </h3>
             {tasks.length === 0 ? (
-              <p className="text-xs text-slate-400">No tasks tracked yet.</p>
+              <p className="text-xs text-zinc-400">No tasks tracked yet.</p>
             ) : (
               <ul className="space-y-2">
                 {tasks.map(({ task, metrics }) => (
-                  <li key={task.id} className="rounded-lg border border-[#26314d] bg-[#171e31] p-3">
+                  <li key={task.id} className="rounded-lg border border-[#24242b] bg-[#16161b] p-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-xs font-semibold text-slate-100">
+                      <span className="truncate text-xs font-semibold text-zinc-100">
                         {task.title}
                       </span>
-                      <span className="rounded border border-blue-500/40 bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-medium text-blue-200">
+                      <span className="rounded border border-[#363640] bg-[#0a0a0d] px-1.5 py-0.5 text-[10px] font-medium text-zinc-200">
                         {task.status} · {task.progress_pct}%
                       </span>
                     </div>
-                    <div className="mt-2 flex flex-wrap gap-3 text-[10px] text-slate-400">
+                    <div className="mt-2 flex flex-wrap gap-3 text-[10px] text-zinc-400">
                       <span>{metrics.prompt_count} prompts</span>
                       <span>{metrics.error_count} errors</span>
-                      <span className="text-emerald-300">
+                      <span className="text-[#34d399]">
                         {metrics.hook_verified_count} hook
                       </span>
-                      <span className="text-violet-300">
+                      <span className="text-zinc-300">
                         {metrics.self_reported_count} self-reported
                       </span>
                     </div>
@@ -159,8 +159,8 @@ export function ApprovalQueueView({
 
   return (
     <div className="flex h-full min-h-0">
-      <div className="flex w-80 shrink-0 flex-col border-r border-[#26314d] bg-[#0c1120]">
-        <div className="border-b border-[#26314d] px-4 py-3 text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+      <div className="flex w-80 shrink-0 flex-col border-r border-[#24242b] bg-[#0a0a0d]">
+        <div className="border-b border-[#24242b] px-4 py-3 text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">
           Pending Reviews ({pendingReviews.length})
         </div>
         <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2.5">
@@ -174,10 +174,10 @@ export function ApprovalQueueView({
                 key={card.review.id}
                 type="button"
                 onClick={() => onSelectReview(card.review.id)}
-                className={`w-full rounded-lg border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-blue-500 ${
+                className={`w-full rounded-md border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-zinc-400 ${
                   active
-                    ? "border-pink-500/50 bg-pink-500/12 text-slate-100"
-                    : "border-[#26314d] bg-[#101524] text-slate-300 hover:border-blue-500/40"
+                    ? "border-[#363640] border-l-2 border-l-zinc-100 bg-zinc-900/90 text-zinc-50"
+                    : "border-[#24242b] bg-[#101014] text-zinc-300 hover:border-[#363640] hover:bg-[#1d1d24]"
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -185,16 +185,16 @@ export function ApprovalQueueView({
                   <span
                     className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
                       total === 0
-                        ? "border-pink-500/40 bg-pink-500/15 text-pink-200"
+                        ? "border-zinc-700 bg-zinc-900 text-zinc-300"
                         : hasFail
-                          ? "border-red-500/40 bg-red-500/15 text-red-300"
-                          : "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                          ? "border-[#7f1d1d] bg-[rgba(239,68,68,0.08)] text-[#f87171]"
+                          : "border-[#065f46] bg-[rgba(16,185,129,0.08)] text-[#34d399]"
                     }`}
                   >
                     {total === 0 ? "no checks" : `${passed}/${total} pass`}
                   </span>
                 </div>
-                <div className="mt-1 flex items-center justify-between text-[10px] text-slate-400">
+                <div className="mt-1 flex items-center justify-between text-[10px] text-zinc-400">
                   <span className="truncate">reviewer: {card.review.reviewer_agent}</span>
                   <span>{card.files_changed.length} files</span>
                 </div>
@@ -208,56 +208,56 @@ export function ApprovalQueueView({
         <div className="min-h-0 flex-1 overflow-y-auto p-5">
           <div className="mx-auto flex max-w-4xl flex-col gap-4">
             {/* Part 1 — Done & Summary */}
-            <section className="rounded-xl border border-[#26314d] bg-[#101524] p-4">
+            <section className="rounded-xl border border-[#24242b] bg-[#101014] p-4">
               <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <div className="text-[10px] font-semibold tracking-wider text-blue-400 uppercase">
+                  <div className="text-[10px] font-semibold tracking-wider text-zinc-400 uppercase">
                     Part 1 · Done &amp; Summary (Builder: {selected.handoff.from_agent})
                   </div>
-                  <h2 className="mt-0.5 text-base font-semibold text-slate-100">
+                  <h2 className="mt-0.5 text-base font-semibold text-zinc-100">
                     {selected.task.title}
                   </h2>
-                  <p className="mt-0.5 text-xs text-slate-400">{selected.task.goal}</p>
+                  <p className="mt-0.5 text-xs text-zinc-400">{selected.task.goal}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="rounded-md border border-blue-500/40 bg-blue-500/15 px-2 py-1 text-xs font-medium text-blue-200">
+                  <span className="rounded-md border border-[#363640] bg-[#16161b] px-2 py-1 text-xs font-medium text-zinc-100">
                     {selected.task.status} · {selected.task.progress_pct}%
                   </span>
-                  <span className="rounded-md border border-[#26314d] bg-[#171e31] px-2 py-1 font-mono-code text-[11px] text-slate-300">
+                  <span className="rounded-md border border-[#24242b] bg-[#0a0a0d] px-2 py-1 font-mono-code text-[11px] text-zinc-300">
                     from {selected.handoff.from_agent}
                   </span>
                 </div>
               </div>
 
-              <p className="mb-3 rounded-lg border border-[#26314d] bg-[#171e31] p-3 text-xs leading-relaxed text-slate-200">
+              <p className="mb-3 rounded-lg border border-[#24242b] bg-[#16161b] p-3 text-xs leading-relaxed text-zinc-200">
                 {selected.handoff.summary}
               </p>
 
               {(selected.handoff.decisions.length > 0 ||
                 selected.handoff.open_questions.length > 0) && (
                 <div className="mb-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-                  <div className="rounded-lg border border-[#26314d] bg-[#0c1120] p-3">
-                    <div className="mb-1.5 text-[10px] font-semibold text-violet-300 uppercase">
+                  <div className="rounded-lg border border-[#24242b] bg-[#0a0a0d] p-3">
+                    <div className="mb-1.5 text-[10px] font-semibold tracking-wider text-zinc-300 uppercase">
                       Decisions
                     </div>
                     {selected.handoff.decisions.length === 0 ? (
-                      <p className="text-xs text-slate-500">None recorded</p>
+                      <p className="text-xs text-zinc-500">None recorded</p>
                     ) : (
-                      <ul className="list-disc space-y-1 pl-4 text-xs text-slate-300">
+                      <ul className="list-disc space-y-1 pl-4 text-xs text-zinc-300">
                         {selected.handoff.decisions.map((decision, idx) => (
                           <li key={idx}>{decision}</li>
                         ))}
                       </ul>
                     )}
                   </div>
-                  <div className="rounded-lg border border-[#26314d] bg-[#0c1120] p-3">
-                    <div className="mb-1.5 text-[10px] font-semibold text-pink-300 uppercase">
+                  <div className="rounded-lg border border-[#24242b] bg-[#0a0a0d] p-3">
+                    <div className="mb-1.5 text-[10px] font-semibold tracking-wider text-zinc-300 uppercase">
                       Open Questions
                     </div>
                     {selected.handoff.open_questions.length === 0 ? (
-                      <p className="text-xs text-slate-500">None</p>
+                      <p className="text-xs text-zinc-500">None</p>
                     ) : (
-                      <ul className="list-disc space-y-1 pl-4 text-xs text-slate-300">
+                      <ul className="list-disc space-y-1 pl-4 text-xs text-zinc-300">
                         {selected.handoff.open_questions.map((question, idx) => (
                           <li key={idx}>{question}</li>
                         ))}
@@ -268,7 +268,7 @@ export function ApprovalQueueView({
               )}
 
               {loadingDetail ? (
-                <div className="rounded-lg border border-[#26314d] bg-[#0c1120] p-3 text-xs text-slate-400">
+                <div className="rounded-lg border border-[#24242b] bg-[#0a0a0d] p-3 text-xs text-zinc-400">
                   Loading Shadow Git diff...
                 </div>
               ) : (
@@ -277,32 +277,32 @@ export function ApprovalQueueView({
             </section>
 
             {/* Part 2 — Evidence */}
-            <section className="rounded-xl border border-[#26314d] bg-[#101524] p-4">
+            <section className="rounded-xl border border-[#24242b] bg-[#101014] p-4">
               <div className="mb-3 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Terminal className="h-4 w-4 text-emerald-400" />
-                  <h3 className="text-xs font-semibold tracking-wider text-emerald-300 uppercase">
+                  <Terminal className="h-4 w-4 text-zinc-300" />
+                  <h3 className="text-xs font-semibold tracking-wider text-zinc-200 uppercase">
                     Part 2 · Evidence (Tested Proof · {selected.verifications.length})
                   </h3>
                 </div>
-                <span className="text-[11px] text-slate-400">
+                <span className="text-[11px] text-zinc-400">
                   {runnerVerifiedCount} runner-verified
                 </span>
               </div>
 
               {runnerVerifiedCount === 0 && (
-                <div className="mb-3 flex items-center gap-2 rounded-lg border border-pink-500/40 bg-pink-500/12 px-3 py-2 text-xs text-pink-200">
-                  <ShieldAlert className="h-4 w-4 shrink-0 text-pink-400" />
+                <div className="bg-risk-stripe mb-3 flex items-center gap-2 rounded-lg border border-zinc-600 px-3 py-2 text-xs text-zinc-200">
+                  <ShieldAlert className="h-4 w-4 shrink-0 text-zinc-100" />
                   <span>
                     Zero runner-verified checks attached. Run{" "}
-                    <code className="font-mono-code text-pink-100">relaytrace verify -- ...</code>{" "}
+                    <code className="font-mono-code text-zinc-50">relaytrace verify -- ...</code>{" "}
                     before trusting claims.
                   </span>
                 </div>
               )}
 
               {selected.verifications.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-[#26314d] bg-[#0c1120] p-3 text-xs text-slate-400">
+                <div className="bg-carbon-panel rounded-lg border border-dashed border-[#363640] p-3 text-xs text-zinc-400">
                   No verification evidence attached to this handoff.
                 </div>
               ) : (
@@ -314,7 +314,7 @@ export function ApprovalQueueView({
                     return (
                       <div
                         key={verif.id}
-                        className="rounded-lg border border-[#26314d] bg-[#171e31] p-3"
+                        className="rounded-lg border border-[#24242b] bg-[#16161b] p-3"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex min-w-0 items-center gap-2">
@@ -322,7 +322,7 @@ export function ApprovalQueueView({
                               <button
                                 type="button"
                                 onClick={() => toggleOutput(verif.id)}
-                                className="rounded p-0.5 text-slate-400 hover:bg-[#080b14] hover:text-slate-200"
+                                className="rounded p-0.5 text-zinc-400 hover:bg-[#050506] hover:text-zinc-100"
                                 aria-label={expanded ? "Collapse output" : "Expand output"}
                               >
                                 {expanded ? (
@@ -332,7 +332,7 @@ export function ApprovalQueueView({
                                 )}
                               </button>
                             )}
-                            <code className="truncate font-mono-code text-xs text-slate-100">
+                            <code className="truncate font-mono-code text-xs text-zinc-100">
                               {verif.command}
                             </code>
                           </div>
@@ -341,8 +341,8 @@ export function ApprovalQueueView({
                             <span
                               className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
                                 isRunner
-                                  ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                                  : "border-violet-500/40 bg-violet-500/15 text-violet-300"
+                                  ? "border-[#065f46] bg-[rgba(16,185,129,0.08)] text-[#34d399]"
+                                  : "border-zinc-700 bg-zinc-900 text-zinc-300"
                               }`}
                             >
                               {isRunner ? (
@@ -355,20 +355,20 @@ export function ApprovalQueueView({
                             <span
                               className={`rounded border px-1.5 py-0.5 font-mono-code text-[10px] font-semibold ${
                                 passed
-                                  ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                                  : "border-red-500/40 bg-red-500/15 text-red-300"
+                                  ? "border-[#065f46] bg-[rgba(16,185,129,0.08)] text-[#34d399]"
+                                  : "border-[#7f1d1d] bg-[rgba(239,68,68,0.08)] text-[#f87171]"
                               }`}
                             >
                               exit {verif.exit_code}
                             </span>
-                            <span className="font-mono-code text-[10px] text-slate-400">
+                            <span className="font-mono-code text-[10px] text-zinc-500">
                               {verif.duration_ms}ms
                             </span>
                           </div>
                         </div>
 
                         {expanded && verif.output_excerpt.trim().length > 0 && (
-                          <pre className="mt-2 max-h-48 overflow-auto rounded border border-[#26314d] bg-[#080b14] p-2.5 font-mono-code text-[11px] leading-relaxed text-slate-300">
+                          <pre className="mt-2 max-h-48 overflow-auto rounded border border-[#24242b] bg-[#050506] p-2.5 font-mono-code text-[11px] leading-relaxed text-zinc-300">
                             {verif.output_excerpt}
                           </pre>
                         )}
@@ -380,21 +380,21 @@ export function ApprovalQueueView({
             </section>
 
             {/* Part 3 — What Will Happen Next */}
-            <section className="rounded-xl border border-violet-500/40 bg-[#101524] p-4">
+            <section className="rounded-xl border border-[#363640] bg-[#101014] p-4">
               <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-xs font-semibold tracking-wider text-violet-300 uppercase">
+                <h3 className="text-xs font-semibold tracking-wider text-zinc-100 uppercase">
                   Part 3 · What Will Happen Next (Reviewer&apos;s Next Prompt)
                 </h3>
-                <span className="text-[11px] text-slate-400">
-                  Reviewer: <span className="text-slate-200">{selected.review.reviewer_agent}</span>
+                <span className="text-[11px] text-zinc-400">
+                  Reviewer: <span className="text-zinc-100">{selected.review.reviewer_agent}</span>
                 </span>
               </div>
 
-              <div className="mb-3 rounded-lg border border-blue-500/35 bg-[#171e31] p-3">
-                <div className="mb-1 text-[10px] font-semibold text-blue-300 uppercase">
+              <div className="mb-3 rounded-lg border border-[#24242b] bg-[#16161b] p-3">
+                <div className="mb-1 text-[10px] font-semibold tracking-wider text-zinc-400 uppercase">
                   Expected Outcome
                 </div>
-                <p className="text-xs text-slate-200">
+                <p className="text-xs text-zinc-100">
                   {selected.review.expected_outcome.trim() ||
                     "No expected outcome preview provided by reviewer."}
                 </p>
@@ -403,9 +403,9 @@ export function ApprovalQueueView({
                     {selected.review.expected_files.map((file) => (
                       <span
                         key={file}
-                        className="inline-flex items-center gap-1 rounded border border-blue-500/35 bg-blue-500/12 px-2 py-0.5 font-mono-code text-[10px] text-blue-200"
+                        className="inline-flex items-center gap-1 rounded border border-[#363640] bg-[#0a0a0d] px-2 py-0.5 font-mono-code text-[10px] text-zinc-200"
                       >
-                        <FileCode2 className="h-3 w-3" />
+                        <FileCode2 className="h-3 w-3 text-zinc-400" />
                         {file}
                       </span>
                     ))}
@@ -414,30 +414,35 @@ export function ApprovalQueueView({
               </div>
 
               {selected.review.risk_notes.trim().length > 0 && (
-                <div className="mb-3 flex items-start gap-2 rounded-lg border border-pink-500/45 bg-pink-500/12 px-3 py-2 text-xs text-pink-100">
-                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-pink-400" />
-                  <div>
-                    <div className="text-[10px] font-semibold tracking-wider text-pink-300 uppercase">
-                      Risk Notes
+                <div className="bg-risk-stripe mb-3 flex items-start gap-2.5 rounded-lg border border-zinc-500 px-3 py-2.5 text-xs text-zinc-100">
+                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-zinc-100" />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="rounded border border-zinc-200 bg-zinc-100 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-zinc-950 uppercase">
+                        RISK
+                      </span>
+                      <span className="text-[10px] font-semibold tracking-wider text-zinc-300 uppercase">
+                        Risk Notes
+                      </span>
                     </div>
-                    <p className="mt-0.5 text-xs leading-relaxed text-pink-100">
+                    <p className="mt-1 text-xs leading-relaxed text-zinc-100">
                       {selected.review.risk_notes}
                     </p>
                   </div>
                 </div>
               )}
 
-              <div className="mb-3 rounded-lg border border-[#26314d] bg-[#0c1120] p-3">
-                <div className="mb-1 text-[10px] font-semibold text-violet-300 uppercase">
+              <div className="mb-3 rounded-lg border border-[#24242b] bg-[#0a0a0d] p-3">
+                <div className="mb-1 text-[10px] font-semibold tracking-wider text-zinc-400 uppercase">
                   Reviewer Critique
                 </div>
-                <p className="text-xs leading-relaxed text-slate-200">{selected.review.feedback}</p>
+                <p className="text-xs leading-relaxed text-zinc-200">{selected.review.feedback}</p>
               </div>
 
               <div className="mb-3">
                 <label
                   htmlFor="human-final-instructions"
-                  className="mb-1.5 block text-[11px] font-medium text-slate-300"
+                  className="mb-1.5 block text-[11px] font-medium text-zinc-300"
                 >
                   Next Prompt / Proposed Instructions (sent to builder only after approval)
                 </label>
@@ -447,7 +452,7 @@ export function ApprovalQueueView({
                   rows={4}
                   value={instructions}
                   onChange={(e) => onInstructionsChange(e.target.value)}
-                  className="w-full rounded-lg border border-[#26314d] bg-[#080b14] p-3 font-mono-code text-xs text-slate-100 placeholder-slate-500 focus:border-violet-500 focus:outline-none"
+                  className="w-full rounded-lg border border-[#24242b] bg-[#050506] p-3 font-mono-code text-xs text-zinc-100 placeholder-zinc-600 focus:border-zinc-400 focus:outline-none"
                   placeholder="Edit instructions before approving..."
                 />
               </div>
@@ -457,11 +462,11 @@ export function ApprovalQueueView({
                   type="button"
                   disabled={deciding}
                   onClick={() => void onDecide("approved")}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/50 bg-emerald-500/20 px-4 py-2 text-xs font-semibold text-emerald-100 hover:bg-emerald-500/30 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-100 px-4 py-2 text-xs font-semibold text-zinc-950 transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <CheckCircle2 className="h-4 w-4" />
+                  <CheckCircle2 className="h-4 w-4 text-[#065f46]" />
                   Approve
-                  <kbd className="rounded border border-emerald-500/40 bg-[#080b14] px-1 text-[10px]">
+                  <kbd className="rounded border border-zinc-400 bg-zinc-200 px-1 text-[10px] text-zinc-900">
                     A
                   </kbd>
                 </button>
@@ -469,11 +474,11 @@ export function ApprovalQueueView({
                   type="button"
                   disabled={deciding || !instructions.trim()}
                   onClick={() => void onDecide("edited")}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/50 bg-violet-500/20 px-4 py-2 text-xs font-semibold text-violet-100 hover:bg-violet-500/30 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2 text-xs font-semibold text-zinc-100 transition-colors hover:border-zinc-500 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <Edit3 className="h-4 w-4" />
+                  <Edit3 className="h-4 w-4 text-zinc-300" />
                   Edit &amp; Approve
-                  <kbd className="rounded border border-violet-500/40 bg-[#080b14] px-1 text-[10px]">
+                  <kbd className="rounded border border-[#24242b] bg-[#050506] px-1 text-[10px] text-zinc-300">
                     E
                   </kbd>
                 </button>
@@ -481,11 +486,11 @@ export function ApprovalQueueView({
                   type="button"
                   disabled={deciding}
                   onClick={() => void onDecide("rejected")}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/50 bg-red-500/20 px-4 py-2 text-xs font-semibold text-red-100 hover:bg-red-500/30 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#7f1d1d] bg-[rgba(239,68,68,0.08)] px-4 py-2 text-xs font-semibold text-[#f87171] transition-colors hover:bg-[rgba(239,68,68,0.14)] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <XCircle className="h-4 w-4" />
                   Reject
-                  <kbd className="rounded border border-red-500/40 bg-[#080b14] px-1 text-[10px]">
+                  <kbd className="rounded border border-[#7f1d1d] bg-[#050506] px-1 text-[10px] text-[#f87171]">
                     R
                   </kbd>
                 </button>

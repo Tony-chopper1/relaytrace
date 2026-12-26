@@ -19,32 +19,32 @@ function fileBadge(status: FileChangeStatus): { label: string; className: string
     case "added":
       return {
         label: "A",
-        className: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
+        className: "border-[#065f46] bg-[rgba(16,185,129,0.08)] text-[#34d399]",
       };
     case "deleted":
       return {
         label: "D",
-        className: "border-red-500/40 bg-red-500/15 text-red-300",
+        className: "border-[#7f1d1d] bg-[rgba(239,68,68,0.08)] text-[#f87171]",
       };
     case "renamed":
       return {
         label: "R",
-        className: "border-violet-500/40 bg-violet-500/15 text-violet-300",
+        className: "border-[#363640] bg-[#16161b] text-zinc-200",
       };
     case "copied":
       return {
         label: "C",
-        className: "border-pink-500/40 bg-pink-500/15 text-pink-300",
+        className: "border-[#363640] bg-[#16161b] text-zinc-300",
       };
     case "modified":
       return {
         label: "M",
-        className: "border-blue-500/40 bg-blue-500/15 text-blue-300",
+        className: "border-[#52525b] bg-zinc-900 text-zinc-100",
       };
     default:
       return {
         label: "?",
-        className: "border-[#26314d] bg-[#171e31] text-slate-300",
+        className: "border-[#24242b] bg-[#16161b] text-zinc-400",
       };
   }
 }
@@ -52,17 +52,17 @@ function fileBadge(status: FileChangeStatus): { label: string; className: string
 function lineClasses(kind: ParsedDiffLine["kind"]): string {
   switch (kind) {
     case "add":
-      return "bg-emerald-500/12 text-emerald-200";
+      return "bg-[rgba(16,185,129,0.08)] text-[#34d399]";
     case "del":
-      return "bg-red-500/12 text-red-200";
+      return "bg-[rgba(239,68,68,0.08)] text-[#f87171]";
     case "hunk":
-      return "bg-blue-500/15 text-blue-300 font-semibold";
+      return "bg-zinc-900 text-zinc-300 border-y border-zinc-800 font-semibold";
     case "file":
-      return "bg-[#171e31] text-violet-200 font-semibold";
+      return "bg-[#16161b] text-zinc-100 font-semibold";
     case "meta":
-      return "bg-[#0c1120] text-slate-400";
+      return "bg-[#0a0a0d] text-zinc-500";
     default:
-      return "text-slate-200";
+      return "text-zinc-300";
   }
 }
 
@@ -85,7 +85,7 @@ export function DiffViewer({ diff, compact = false, defaultMode = "unified" }: D
 
   if (!diff) {
     return (
-      <div className="rounded-lg border border-dashed border-[#26314d] bg-[#0c1120] p-4 text-xs text-slate-400">
+      <div className="bg-carbon-panel rounded-lg border border-dashed border-[#363640] p-4 text-xs text-zinc-400">
         No Shadow Git diff available for this selection.
       </div>
     );
@@ -93,32 +93,32 @@ export function DiffViewer({ diff, compact = false, defaultMode = "unified" }: D
 
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#26314d] bg-[#101524] px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#24242b] bg-[#101014] px-3 py-2">
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="font-mono-code text-slate-300">
+          <span className="font-mono-code text-zinc-200">
             {shortSha(diff.from_sha)} → {shortSha(diff.to_sha)}
           </span>
-          <span className="rounded border border-[#26314d] bg-[#171e31] px-1.5 py-0.5 text-[10px] text-slate-300">
+          <span className="rounded border border-[#24242b] bg-[#16161b] px-1.5 py-0.5 text-[10px] text-zinc-300">
             {diff.files_changed.length} file{diff.files_changed.length === 1 ? "" : "s"}
           </span>
           {selectedFile && (
             <button
               type="button"
               onClick={() => setSelectedFile(null)}
-              className="rounded border border-blue-500/40 bg-blue-500/15 px-1.5 py-0.5 text-[10px] text-blue-200 hover:bg-blue-500/25"
+              className="rounded border border-zinc-600 bg-zinc-900 px-1.5 py-0.5 text-[10px] text-zinc-100 hover:bg-zinc-800"
             >
               Filter: {selectedFile} ×
             </button>
           )}
         </div>
-        <div className="inline-flex rounded-md border border-[#26314d] bg-[#080b14] p-0.5">
+        <div className="inline-flex rounded-md border border-[#24242b] bg-[#050506] p-0.5">
           <button
             type="button"
             onClick={() => setMode("unified")}
             className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium ${
               mode === "unified"
-                ? "bg-blue-500/20 text-blue-200"
-                : "text-slate-400 hover:text-slate-200"
+                ? "bg-zinc-800 text-zinc-50"
+                : "text-zinc-500 hover:text-zinc-200"
             }`}
           >
             <Rows3 className="h-3 w-3" />
@@ -129,8 +129,8 @@ export function DiffViewer({ diff, compact = false, defaultMode = "unified" }: D
             onClick={() => setMode("split")}
             className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium ${
               mode === "split"
-                ? "bg-violet-500/20 text-violet-200"
-                : "text-slate-400 hover:text-slate-200"
+                ? "bg-zinc-800 text-zinc-50"
+                : "text-zinc-500 hover:text-zinc-200"
             }`}
           >
             <Columns2 className="h-3 w-3" />
@@ -140,8 +140,8 @@ export function DiffViewer({ diff, compact = false, defaultMode = "unified" }: D
       </div>
 
       {diff.truncated && (
-        <div className="flex items-center gap-2 rounded-lg border border-pink-500/40 bg-pink-500/12 px-3 py-2 text-xs text-pink-200">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-pink-400" />
+        <div className="flex items-center gap-2 rounded-lg border border-[#363640] bg-[#16161b] px-3 py-2 text-xs text-zinc-200">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-zinc-300" />
           <span>
             Unified diff truncated to keep rendering fast (original size: {diff.total_bytes} bytes).
           </span>
@@ -158,10 +158,10 @@ export function DiffViewer({ diff, compact = false, defaultMode = "unified" }: D
                 key={`${change.status}-${change.old_path ?? ""}-${change.path}`}
                 type="button"
                 onClick={() => setSelectedFile(active ? null : change.path)}
-                className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 font-mono-code text-[11px] ${
+                className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 font-mono-code text-[11px] transition-colors ${
                   active
-                    ? "border-blue-500/60 bg-blue-500/15 text-blue-100"
-                    : "border-[#26314d] bg-[#101524] text-slate-300 hover:border-blue-500/40"
+                    ? "border-zinc-400 bg-zinc-800 text-zinc-50"
+                    : "border-[#24242b] bg-[#101014] text-zinc-300 hover:border-[#363640] hover:bg-[#1d1d24]"
                 }`}
               >
                 <span className={`rounded border px-1 text-[10px] font-semibold ${badge.className}`}>
@@ -177,32 +177,32 @@ export function DiffViewer({ diff, compact = false, defaultMode = "unified" }: D
       )}
 
       {!compact && diff.diff_stat.trim().length > 0 && (
-        <pre className="overflow-x-auto rounded-lg border border-[#26314d] bg-[#0c1120] p-2.5 font-mono-code text-[11px] leading-relaxed text-slate-300">
+        <pre className="overflow-x-auto rounded-lg border border-[#24242b] bg-[#0a0a0d] p-2.5 font-mono-code text-[11px] leading-relaxed text-zinc-300">
           {diff.diff_stat}
         </pre>
       )}
 
       <div
-        className={`overflow-auto rounded-lg border border-[#26314d] bg-[#080b14] ${
+        className={`overflow-auto rounded-lg border border-[#24242b] bg-[#050506] ${
           compact ? "max-h-72" : "max-h-[58vh]"
         }`}
       >
         {visibleFiles.length === 0 ? (
-          <div className="p-4 text-xs text-slate-400">No textual diff changes between snapshots.</div>
+          <div className="p-4 text-xs text-zinc-400">No textual diff changes between snapshots.</div>
         ) : (
           visibleFiles.map((file) => {
             const splitRows = mode === "split" ? buildSplitRows(file.lines) : [];
             return (
-              <div key={file.path} className="border-b border-[#26314d] last:border-b-0">
+              <div key={file.path} className="border-b border-[#24242b] last:border-b-0">
                 {mode === "unified" ? (
                   <table className="w-full border-collapse font-mono-code text-[11px] leading-5">
                     <tbody>
                       {file.lines.map((line, idx) => (
                         <tr key={idx} className={lineClasses(line.kind)}>
-                          <td className="w-10 select-none border-r border-[#1f2940] px-2 text-right text-slate-500">
+                          <td className="w-10 select-none border-r border-[#1c1c22] px-2 text-right text-zinc-600">
                             {line.oldLine ?? ""}
                           </td>
-                          <td className="w-10 select-none border-r border-[#1f2940] px-2 text-right text-slate-500">
+                          <td className="w-10 select-none border-r border-[#1c1c22] px-2 text-right text-zinc-600">
                             {line.newLine ?? ""}
                           </td>
                           <td className="whitespace-pre px-3">{line.text}</td>
@@ -230,31 +230,31 @@ export function DiffViewer({ diff, compact = false, defaultMode = "unified" }: D
                           );
                         }
                         return (
-                          <tr key={idx} className="border-b border-[#111827] last:border-b-0">
+                          <tr key={idx} className="border-b border-[#141418] last:border-b-0">
                             <td
-                              className={`w-10 select-none border-r border-[#1f2940] px-2 text-right text-slate-500 ${
-                                row.left ? lineClasses(row.left.kind) : "bg-[#0a0f1c]"
+                              className={`w-10 select-none border-r border-[#1c1c22] px-2 text-right text-zinc-600 ${
+                                row.left ? lineClasses(row.left.kind) : "bg-[#0a0a0d]"
                               }`}
                             >
                               {row.left?.oldLine ?? ""}
                             </td>
                             <td
-                              className={`w-[calc(50%-2.5rem)] overflow-hidden whitespace-pre border-r border-[#26314d] px-2 ${
-                                row.left ? lineClasses(row.left.kind) : "bg-[#0a0f1c]"
+                              className={`w-[calc(50%-2.5rem)] overflow-hidden whitespace-pre border-r border-[#24242b] px-2 ${
+                                row.left ? lineClasses(row.left.kind) : "bg-[#0a0a0d]"
                               }`}
                             >
                               {row.left?.text ?? ""}
                             </td>
                             <td
-                              className={`w-10 select-none border-r border-[#1f2940] px-2 text-right text-slate-500 ${
-                                row.right ? lineClasses(row.right.kind) : "bg-[#0a0f1c]"
+                              className={`w-10 select-none border-r border-[#1c1c22] px-2 text-right text-zinc-600 ${
+                                row.right ? lineClasses(row.right.kind) : "bg-[#0a0a0d]"
                               }`}
                             >
                               {row.right?.newLine ?? ""}
                             </td>
                             <td
                               className={`w-[calc(50%-2.5rem)] overflow-hidden whitespace-pre px-2 ${
-                                row.right ? lineClasses(row.right.kind) : "bg-[#0a0f1c]"
+                                row.right ? lineClasses(row.right.kind) : "bg-[#0a0a0d]"
                               }`}
                             >
                               {row.right?.text ?? ""}
