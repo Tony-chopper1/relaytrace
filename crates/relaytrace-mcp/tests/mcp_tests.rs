@@ -312,7 +312,7 @@ async fn test_full_two_agent_handoff_and_human_gate_loop() {
             .any(|evt| evt["content"] == "validation rejected empty payload")
     );
 
-    // Reviewer submits review (strictly pending).
+    // Reviewer submits review (strictly pending) with pre-flight preview fields.
     let review_reply = call_tool_json(
         &client,
         "submit_review",
@@ -320,7 +320,10 @@ async fn test_full_two_agent_handoff_and_human_gate_loop() {
             "handoff_id": handoff_id,
             "reviewer_agent": "reviewer-1",
             "feedback": "Looks close, tighten bounds.",
-            "proposed_instructions": "Reject blank strings."
+            "proposed_instructions": "Reject blank strings.",
+            "expected_outcome": "Blank input returns validation error",
+            "expected_files": ["app.rs"],
+            "risk_notes": "Could reject whitespace-only legacy tokens"
         }),
     )
     .await;
@@ -329,6 +332,20 @@ async fn test_full_two_agent_handoff_and_human_gate_loop() {
         .expect("review_id")
         .to_string();
     assert_eq!(review_reply["human_status"], "pending");
+    let stored_review = service
+        .db()
+        .get_review(&review_id)
+        .await
+        .expect("fetch submitted review");
+    assert_eq!(
+        stored_review.expected_outcome,
+        "Blank input returns validation error"
+    );
+    assert_eq!(stored_review.expected_files, vec!["app.rs"]);
+    assert_eq!(
+        stored_review.risk_notes,
+        "Could reject whitespace-only legacy tokens"
+    );
 
     // Builder checks approved feedback BEFORE human gate decision -> must be empty.
     let before_approval = call_tool_json(

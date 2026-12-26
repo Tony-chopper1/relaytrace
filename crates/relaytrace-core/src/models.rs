@@ -264,6 +264,9 @@ pub struct Review {
     pub reviewer_agent: String,
     pub feedback: String,
     pub proposed_instructions: String,
+    pub expected_outcome: String,
+    pub expected_files: Vec<String>,
+    pub risk_notes: String,
     pub human_status: HumanStatus,
     pub human_final_instructions: Option<String>,
     pub resolved_snapshot_id: Option<String>,
@@ -277,6 +280,12 @@ pub struct CreateReview {
     pub reviewer_agent: String,
     pub feedback: String,
     pub proposed_instructions: String,
+    #[serde(default)]
+    pub expected_outcome: String,
+    #[serde(default)]
+    pub expected_files: Vec<String>,
+    #[serde(default)]
+    pub risk_notes: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

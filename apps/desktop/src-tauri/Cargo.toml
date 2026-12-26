@@ -1,0 +1,24 @@
+[package]
+name = "relaytrace-desktop"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[workspace]
+
+[lib]
+name = "relaytrace_desktop_lib"
+crate-type = ["lib"]
+
+[dependencies]
+relaytrace-core = { path = "../../../crates/relaytrace-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+tokio = { version = "1", features = ["full"] }
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dev-dependencies]
+uuid = { version = "1", features = ["v4"] }

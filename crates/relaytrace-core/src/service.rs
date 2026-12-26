@@ -454,6 +454,9 @@ impl BridgeService {
                         reviewer_agent: None,
                         feedback: None,
                         proposed_instructions: None,
+                        expected_outcome: None,
+                        expected_files: Vec::new(),
+                        risk_notes: None,
                     },
                     human_gate: TrajectoryHumanGate {
                         review_id: None,
@@ -519,6 +522,11 @@ impl BridgeService {
                         reviewer_agent: Some(review.reviewer_agent.clone()),
                         feedback: Some(review.feedback.clone()),
                         proposed_instructions: Some(review.proposed_instructions.clone()),
+                        expected_outcome: (!review.expected_outcome.is_empty())
+                            .then(|| review.expected_outcome.clone()),
+                        expected_files: review.expected_files.clone(),
+                        risk_notes: (!review.risk_notes.is_empty())
+                            .then(|| review.risk_notes.clone()),
                     },
                     human_gate: TrajectoryHumanGate {
                         review_id: Some(review.id.clone()),

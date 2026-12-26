@@ -352,7 +352,10 @@ async fn test_web_handoff_packet_and_http_human_gate() {
         .json(&json!({
             "reviewer_agent": "chatgpt-web",
             "feedback": "Good fix; verify callers handle None.",
-            "proposed_instructions": "Add overflow unit test."
+            "proposed_instructions": "Add overflow unit test.",
+            "expected_outcome": "Overflow cases covered by tests",
+            "expected_files": ["calc.rs"],
+            "risk_notes": "Check downstream Option unwraps"
         }))
         .send()
         .await
@@ -361,6 +364,12 @@ async fn test_web_handoff_packet_and_http_human_gate() {
     let review: Value = review_resp.json().await.expect("parse review json");
     let review_id = review["id"].as_str().expect("review id");
     assert_eq!(review["human_status"], "pending");
+    assert_eq!(
+        review["expected_outcome"],
+        "Overflow cases covered by tests"
+    );
+    assert_eq!(review["expected_files"], json!(["calc.rs"]));
+    assert_eq!(review["risk_notes"], "Check downstream Option unwraps");
     assert!(
         server
             .service

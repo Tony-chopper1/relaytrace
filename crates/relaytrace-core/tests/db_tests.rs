@@ -170,6 +170,9 @@ async fn test_telemetry_source_separation() {
         reviewer_agent: "reviewer-1".to_string(),
         feedback: "Looks solid".to_string(),
         proposed_instructions: "Proceed".to_string(),
+        expected_outcome: String::new(),
+        expected_files: vec![],
+        risk_notes: String::new(),
     })
     .await
     .expect("create review");
@@ -244,6 +247,9 @@ async fn test_human_gate_strict_isolation() {
             reviewer_agent: "reasoner-1".to_string(),
             feedback: "Pending check".to_string(),
             proposed_instructions: "Wait for human".to_string(),
+            expected_outcome: String::new(),
+            expected_files: vec![],
+            risk_notes: String::new(),
         })
         .await
         .expect("create pending review");
@@ -254,6 +260,9 @@ async fn test_human_gate_strict_isolation() {
             reviewer_agent: "reasoner-1".to_string(),
             feedback: "Bad idea".to_string(),
             proposed_instructions: "Disable FK checks".to_string(),
+            expected_outcome: String::new(),
+            expected_files: vec![],
+            risk_notes: String::new(),
         })
         .await
         .expect("create review to reject");
@@ -264,9 +273,15 @@ async fn test_human_gate_strict_isolation() {
             reviewer_agent: "reasoner-1".to_string(),
             feedback: "Good".to_string(),
             proposed_instructions: "Keep FK checks enabled".to_string(),
+            expected_outcome: "FK integrity preserved".to_string(),
+            expected_files: vec!["src/db.rs".to_string()],
+            risk_notes: "Low risk".to_string(),
         })
         .await
         .expect("create review to approve");
+    assert_eq!(to_approve.expected_outcome, "FK integrity preserved");
+    assert_eq!(to_approve.expected_files, vec!["src/db.rs"]);
+    assert_eq!(to_approve.risk_notes, "Low risk");
 
     let to_edit = db
         .create_review(CreateReview {
@@ -274,6 +289,9 @@ async fn test_human_gate_strict_isolation() {
             reviewer_agent: "reasoner-1".to_string(),
             feedback: "Mostly good".to_string(),
             proposed_instructions: "Use default timeout".to_string(),
+            expected_outcome: String::new(),
+            expected_files: vec![],
+            risk_notes: String::new(),
         })
         .await
         .expect("create review to edit");

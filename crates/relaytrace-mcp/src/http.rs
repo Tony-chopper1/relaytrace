@@ -111,6 +111,9 @@ struct CreateReviewRequest {
     reviewer_agent: String,
     feedback: String,
     proposed_instructions: String,
+    expected_outcome: Option<String>,
+    expected_files: Option<Vec<String>>,
+    risk_notes: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -427,6 +430,9 @@ async fn create_review(
             reviewer_agent: body.reviewer_agent,
             feedback: body.feedback,
             proposed_instructions: body.proposed_instructions,
+            expected_outcome: body.expected_outcome.unwrap_or_default(),
+            expected_files: body.expected_files.unwrap_or_default(),
+            risk_notes: body.risk_notes.unwrap_or_default(),
         })
         .await?;
     Ok((StatusCode::CREATED, Json(review)))

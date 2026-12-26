@@ -113,25 +113,30 @@ const LIST_VERIFICATIONS_BY_PROJECT_SQL: &str = "SELECT id, project_id, task_id,
      FROM verifications WHERE project_id = ? ORDER BY created_at ASC, rowid ASC";
 
 const INSERT_REVIEW_SQL: &str = "INSERT INTO reviews \
-     (id, handoff_id, reviewer_agent, feedback, proposed_instructions, human_status, human_final_instructions, resolved_snapshot_id, created_at, reviewed_at) \
-     VALUES (?, ?, ?, ?, ?, 'pending', NULL, NULL, ?, NULL)";
+     (id, handoff_id, reviewer_agent, feedback, proposed_instructions, expected_outcome, \
+     expected_files_json, risk_notes, human_status, human_final_instructions, resolved_snapshot_id, created_at, reviewed_at) \
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL, NULL, ?, NULL)";
 const SELECT_REVIEW_BY_ID_SQL: &str = "SELECT id, handoff_id, reviewer_agent, feedback, \
-     proposed_instructions, human_status, human_final_instructions, resolved_snapshot_id, created_at, reviewed_at \
+     proposed_instructions, expected_outcome, expected_files_json, risk_notes, human_status, \
+     human_final_instructions, resolved_snapshot_id, created_at, reviewed_at \
      FROM reviews WHERE id = ?";
 const LIST_PENDING_REVIEWS_SQL: &str = "SELECT r.id, r.handoff_id, r.reviewer_agent, r.feedback, \
-     r.proposed_instructions, r.human_status, r.human_final_instructions, r.resolved_snapshot_id, r.created_at, r.reviewed_at \
+     r.proposed_instructions, r.expected_outcome, r.expected_files_json, r.risk_notes, \
+     r.human_status, r.human_final_instructions, r.resolved_snapshot_id, r.created_at, r.reviewed_at \
      FROM reviews r \
      INNER JOIN handoffs h ON h.id = r.handoff_id \
      WHERE h.project_id = ? AND r.human_status = 'pending' \
      ORDER BY r.created_at ASC, r.rowid ASC";
 const LIST_REVIEWS_BY_PROJECT_SQL: &str = "SELECT r.id, r.handoff_id, r.reviewer_agent, r.feedback, \
-     r.proposed_instructions, r.human_status, r.human_final_instructions, r.resolved_snapshot_id, r.created_at, r.reviewed_at \
+     r.proposed_instructions, r.expected_outcome, r.expected_files_json, r.risk_notes, \
+     r.human_status, r.human_final_instructions, r.resolved_snapshot_id, r.created_at, r.reviewed_at \
      FROM reviews r \
      INNER JOIN handoffs h ON h.id = r.handoff_id \
      WHERE h.project_id = ? \
      ORDER BY r.created_at ASC, r.rowid ASC";
 const LIST_REVIEWS_BY_TASK_SQL: &str = "SELECT r.id, r.handoff_id, r.reviewer_agent, r.feedback, \
-     r.proposed_instructions, r.human_status, r.human_final_instructions, r.resolved_snapshot_id, r.created_at, r.reviewed_at \
+     r.proposed_instructions, r.expected_outcome, r.expected_files_json, r.risk_notes, \
+     r.human_status, r.human_final_instructions, r.resolved_snapshot_id, r.created_at, r.reviewed_at \
      FROM reviews r \
      INNER JOIN handoffs h ON h.id = r.handoff_id \
      WHERE h.task_id = ? \
@@ -140,7 +145,8 @@ const DECIDE_REVIEW_SQL: &str = "UPDATE reviews \
      SET human_status = ?, human_final_instructions = ?, resolved_snapshot_id = ?, reviewed_at = ? \
      WHERE id = ? AND human_status = 'pending'";
 const SELECT_APPROVED_REVIEWS_FOR_TASK_SQL: &str = "SELECT r.id, r.handoff_id, r.reviewer_agent, r.feedback, \
-     r.proposed_instructions, r.human_status, r.human_final_instructions, r.resolved_snapshot_id, r.created_at, r.reviewed_at \
+     r.proposed_instructions, r.expected_outcome, r.expected_files_json, r.risk_notes, \
+     r.human_status, r.human_final_instructions, r.resolved_snapshot_id, r.created_at, r.reviewed_at \
      FROM reviews r \
      INNER JOIN handoffs h ON h.id = r.handoff_id \
      WHERE h.task_id = ? AND r.human_status IN ('approved', 'edited') \
@@ -617,12 +623,16 @@ impl Database {
     pub async fn create_review(&self, input: CreateReview) -> Result<Review, CoreError> {
         let id = new_id();
         let created_at = now_rfc3339();
+        let expected_files_json = serde_json::to_string(&input.expected_files)?;
         sqlx::query(INSERT_REVIEW_SQL)
             .bind(&id)
             .bind(&input.handoff_id)
             .bind(&input.reviewer_agent)
             .bind(&input.feedback)
             .bind(&input.proposed_instructions)
+            .bind(&input.expected_outcome)
+            .bind(&expected_files_json)
+            .bind(&input.risk_notes)
             .bind(&created_at)
             .execute(&self.pool)
             .await?;
@@ -1018,6 +1028,9 @@ struct ReviewRow {
     reviewer_agent: String,
     feedback: String,
     proposed_instructions: String,
+    expected_outcome: String,
+    expected_files_json: String,
+    risk_notes: String,
     human_status: String,
     human_final_instructions: Option<String>,
     resolved_snapshot_id: Option<String>,
@@ -1029,12 +1042,16 @@ impl TryFrom<ReviewRow> for Review {
     type Error = CoreError;
 
     fn try_from(row: ReviewRow) -> Result<Self, Self::Error> {
+        let expected_files = serde_json::from_str(&row.expected_files_json)?;
         Ok(Self {
             id: row.id,
             handoff_id: row.handoff_id,
             reviewer_agent: row.reviewer_agent,
             feedback: row.feedback,
             proposed_instructions: row.proposed_instructions,
+            expected_outcome: row.expected_outcome,
+            expected_files,
+            risk_notes: row.risk_notes,
             human_status: HumanStatus::from_str(&row.human_status)?,
             human_final_instructions: row.human_final_instructions,
             resolved_snapshot_id: row.resolved_snapshot_id,

@@ -267,6 +267,9 @@ async fn test_task_drilldown_and_auto_linking() {
             reviewer_agent: "reviewer-1".to_string(),
             feedback: "Looks solid".to_string(),
             proposed_instructions: "Ship it".to_string(),
+            expected_outcome: String::new(),
+            expected_files: vec![],
+            risk_notes: String::new(),
         })
         .await
         .expect("create review");

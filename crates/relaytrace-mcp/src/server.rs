@@ -509,6 +509,9 @@ impl RelayTraceMcpServer {
                 reviewer_agent: params.reviewer_agent,
                 feedback: params.feedback,
                 proposed_instructions: params.proposed_instructions,
+                expected_outcome: params.expected_outcome.unwrap_or_default(),
+                expected_files: params.expected_files.unwrap_or_default(),
+                risk_notes: params.risk_notes.unwrap_or_default(),
             })
             .await?;
 

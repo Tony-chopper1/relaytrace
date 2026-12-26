@@ -192,7 +192,7 @@ pub fn format_handoff_markdown(
     let _ = writeln!(out, "---");
     let _ = writeln!(
         out,
-        "Please review the summary, verification evidence, proposed next step, errors, and diff above. Return concise critique (risks, bugs, scope drift, missing tests) followed by concrete, actionable next instructions for the coding agent."
+        "Please review the summary, verification evidence, proposed next step, errors, and diff above. Return: (1) concise feedback/critique, (2) actionable next prompt (`proposed_instructions`), (3) expected outcome (`expected_outcome`), (4) expected files (`expected_files`), and (5) key risk notes (`risk_notes`)."
     );
     out
 }

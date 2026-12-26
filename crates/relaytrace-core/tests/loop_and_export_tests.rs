@@ -274,6 +274,9 @@ async fn test_trajectories_jsonl_export_and_only_decided_filter() {
             reviewer_agent: "reviewer-pending".to_string(),
             feedback: "Waiting on human".to_string(),
             proposed_instructions: "Hold".to_string(),
+            expected_outcome: String::new(),
+            expected_files: vec![],
+            risk_notes: String::new(),
         })
         .await
         .expect("pending review");
@@ -284,6 +287,9 @@ async fn test_trajectories_jsonl_export_and_only_decided_filter() {
             reviewer_agent: "reviewer-1".to_string(),
             feedback: "Tighten guard".to_string(),
             proposed_instructions: "Handle whitespace".to_string(),
+            expected_outcome: "Whitespace inputs rejected cleanly".to_string(),
+            expected_files: vec!["main.rs".to_string()],
+            risk_notes: "May change exit code for blank strings".to_string(),
         })
         .await
         .expect("review to edit");
@@ -328,6 +334,15 @@ async fn test_trajectories_jsonl_export_and_only_decided_filter() {
     );
     assert_eq!(edited_record.signal.verifications.len(), 1);
     assert_eq!(edited_record.signal.verifications[0].id, verification.id);
+    assert_eq!(
+        edited_record.signal.expected_outcome.as_deref(),
+        Some("Whitespace inputs rejected cleanly")
+    );
+    assert_eq!(edited_record.signal.expected_files, vec!["main.rs"]);
+    assert_eq!(
+        edited_record.signal.risk_notes.as_deref(),
+        Some("May change exit code for blank strings")
+    );
     assert!(
         edited_record
             .resolution

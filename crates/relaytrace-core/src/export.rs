@@ -75,6 +75,12 @@ pub struct TrajectorySignal {
     pub reviewer_agent: Option<String>,
     pub feedback: Option<String>,
     pub proposed_instructions: Option<String>,
+    #[serde(default)]
+    pub expected_outcome: Option<String>,
+    #[serde(default)]
+    pub expected_files: Vec<String>,
+    #[serde(default)]
+    pub risk_notes: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

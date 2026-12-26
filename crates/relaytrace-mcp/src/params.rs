@@ -113,6 +113,12 @@ pub struct SubmitReviewParams {
     pub feedback: String,
     /// Proposed follow-up instructions queued for human approval.
     pub proposed_instructions: String,
+    /// Expected outcome if the human approves the next prompt.
+    pub expected_outcome: Option<String>,
+    /// Files expected to change when the next prompt runs.
+    pub expected_files: Option<Vec<String>>,
+    /// Key risks or cautions for the human to check before approving.
+    pub risk_notes: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]

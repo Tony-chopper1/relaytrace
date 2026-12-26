@@ -1,0 +1,3 @@
+ALTER TABLE reviews ADD COLUMN expected_outcome TEXT NOT NULL DEFAULT '';
+ALTER TABLE reviews ADD COLUMN expected_files_json TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE reviews ADD COLUMN risk_notes TEXT NOT NULL DEFAULT '';
