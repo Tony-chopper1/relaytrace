@@ -3,7 +3,7 @@
 **Local-first AI handoff & lineage bridge built in Rust.**  
 Real Shadow Git diffs, runner-verified proof, strict human approval gates, dual-zoom Mermaid lineage graphs, and `trajectories.jsonl` exports — zero cloud lock-in, zero `.git` pollution.
 
-[![CI](https://github.com/pavanchandrm/relaytrace/actions/workflows/ci.yml/badge.svg)](https://github.com/pavanchandrm/relaytrace/actions/workflows/ci.yml)
+[![CI](https://github.com/Tony-chopper1/relaytrace/actions/workflows/ci.yml/badge.svg)](https://github.com/Tony-chopper1/relaytrace/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-3b82f6.svg)](./LICENSE-MIT)
 [![Rust](https://img.shields.io/badge/rust-edition%202024-8b5cf6.svg)](https://www.rust-lang.org/)
 [![Tauri v2](https://img.shields.io/badge/desktop-Tauri%20v2-10b981.svg)](https://v2.tauri.app/)
@@ -62,7 +62,7 @@ flowchart LR
 ### Build or Install
 
 ```bash
-git clone https://github.com/pavanchandrm/relaytrace.git
+git clone https://github.com/Tony-chopper1/relaytrace.git
 cd relaytrace
 cargo build --release --bin relaytrace
 # Optionally install to your PATH:
