@@ -42,6 +42,9 @@ const SELECT_SNAPSHOT_BY_ID_SQL: &str = "SELECT id, project_id, task_id, parent_
 const LIST_SNAPSHOTS_BY_TASK_SQL: &str = "SELECT id, project_id, task_id, parent_snapshot_id, \
      commit_sha, ref_name, files_changed_json, diff_stat, created_at FROM snapshots \
      WHERE task_id = ? ORDER BY created_at ASC, rowid ASC";
+const SELECT_LATEST_SNAPSHOT_BY_PROJECT_SQL: &str = "SELECT id, project_id, task_id, parent_snapshot_id, \
+     commit_sha, ref_name, files_changed_json, diff_stat, created_at FROM snapshots \
+     WHERE project_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1";
 
 const INSERT_EVENT_SQL: &str = "INSERT INTO events \
      (id, project_id, task_id, snapshot_id, event_type, agent_id, content, metadata_json, telemetry_source, created_at) \
@@ -156,9 +159,20 @@ impl Database {
         shadow_repo_path: &str,
     ) -> Result<Project, CoreError> {
         let id = new_id();
+        self.create_project_with_id(&id, name, root_path, shadow_repo_path)
+            .await
+    }
+
+    pub async fn create_project_with_id(
+        &self,
+        id: &str,
+        name: &str,
+        root_path: &str,
+        shadow_repo_path: &str,
+    ) -> Result<Project, CoreError> {
         let created_at = now_rfc3339();
         sqlx::query(INSERT_PROJECT_SQL)
-            .bind(&id)
+            .bind(id)
             .bind(name)
             .bind(root_path)
             .bind(shadow_repo_path)
@@ -166,7 +180,7 @@ impl Database {
             .execute(&self.pool)
             .await?;
 
-        self.get_project_by_id(&id).await
+        self.get_project_by_id(id).await
     }
 
     pub async fn get_project_by_id(&self, project_id: &str) -> Result<Project, CoreError> {
@@ -254,10 +268,18 @@ impl Database {
 
     pub async fn record_snapshot(&self, input: RecordSnapshot) -> Result<Snapshot, CoreError> {
         let id = new_id();
+        self.record_snapshot_with_id(&id, input).await
+    }
+
+    pub async fn record_snapshot_with_id(
+        &self,
+        id: &str,
+        input: RecordSnapshot,
+    ) -> Result<Snapshot, CoreError> {
         let created_at = now_rfc3339();
         let files_changed_json = serde_json::to_string(&input.files_changed)?;
         sqlx::query(INSERT_SNAPSHOT_SQL)
-            .bind(&id)
+            .bind(id)
             .bind(&input.project_id)
             .bind(&input.task_id)
             .bind(&input.parent_snapshot_id)
@@ -269,7 +291,7 @@ impl Database {
             .execute(&self.pool)
             .await?;
 
-        self.get_snapshot(&id).await
+        self.get_snapshot(id).await
     }
 
     pub async fn get_snapshot(&self, snapshot_id: &str) -> Result<Snapshot, CoreError> {
@@ -279,6 +301,17 @@ impl Database {
             .await?
             .ok_or_else(|| CoreError::NotFound(format!("snapshot {snapshot_id}")))?;
         row.try_into()
+    }
+
+    pub async fn get_latest_snapshot_for_project(
+        &self,
+        project_id: &str,
+    ) -> Result<Option<Snapshot>, CoreError> {
+        let row = sqlx::query_as::<_, SnapshotRow>(SELECT_LATEST_SNAPSHOT_BY_PROJECT_SQL)
+            .bind(project_id)
+            .fetch_optional(&self.pool)
+            .await?;
+        row.map(TryInto::try_into).transpose()
     }
 
     pub async fn list_snapshots_for_task(&self, task_id: &str) -> Result<Vec<Snapshot>, CoreError> {

@@ -1,23 +1,257 @@
 #![forbid(unsafe_code)]
 
-use clap::{Parser, Subcommand};
+mod cli;
+mod output;
 
-#[derive(Debug, Parser)]
-#[command(name = "relaytrace-cli", version, about = "CLI for relaytrace")]
-struct Cli {
-    #[command(subcommand)]
-    command: Commands,
-}
+use std::path::Path;
+use std::process::ExitCode;
 
-#[derive(Debug, Subcommand)]
-enum Commands {
-    /// Verify CLI wiring and print readiness status.
-    Doctor,
-}
+use clap::Parser;
+use relaytrace_core::{BridgeService, CoreError, CreateTask, DiffOptions, RelayTraceConfig};
+use tokio::process::Command;
 
-fn main() {
+use crate::cli::{
+    Cli, Commands, DiffArgs, InitArgs, ReviewCommand, ReviewDecideArgs, SnapshotArgs, StatusArgs,
+    TaskCommand, TaskCreateArgs, TaskUpdateArgs,
+};
+use crate::output::{
+    DoctorOutput, SnapshotOutput, StatusOutput, TaskListEntry, TaskStatusCounts, print_diff,
+    print_doctor, print_error, print_project, print_review, print_review_list, print_snapshot,
+    print_status, print_task, print_task_list,
+};
+
+#[tokio::main]
+async fn main() -> ExitCode {
     let cli = Cli::parse();
-    match cli.command {
-        Commands::Doctor => println!("relaytrace-cli ready"),
+    let json = cli.json;
+    if let Err(err) = run(cli).await {
+        print_error(&err.to_string(), json);
+        return ExitCode::FAILURE;
     }
+    ExitCode::SUCCESS
+}
+
+async fn run(cli: Cli) -> Result<(), CoreError> {
+    let config = resolve_config(cli.home)?;
+    let json = cli.json;
+
+    match cli.command {
+        Commands::Doctor => handle_doctor(config, json).await,
+        Commands::Init(args) => handle_init(config, args, json).await,
+        Commands::Snapshot(args) => handle_snapshot(config, args, json).await,
+        Commands::Diff(args) => handle_diff(config, args, json).await,
+        Commands::Status(args) => handle_status(config, args, json).await,
+        Commands::Task(task_args) => handle_task(config, task_args.command, json).await,
+        Commands::Review(review_args) => handle_review(config, review_args.command, json).await,
+    }
+}
+
+fn resolve_config(
+    home_override: Option<std::path::PathBuf>,
+) -> Result<RelayTraceConfig, CoreError> {
+    match home_override {
+        Some(home) => Ok(RelayTraceConfig::from_home(home)),
+        None => RelayTraceConfig::resolve(),
+    }
+}
+
+async fn check_git_version() -> Result<String, CoreError> {
+    let output = Command::new("git")
+        .arg("--version")
+        .output()
+        .await
+        .map_err(|err| CoreError::Git(format!("failed to run git --version: {err}")))?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        return Err(CoreError::Git(format!(
+            "git --version exited with status {:?}: {stderr}",
+            output.status.code()
+        )));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
+}
+
+async fn handle_doctor(config: RelayTraceConfig, json: bool) -> Result<(), CoreError> {
+    let git_version = check_git_version().await?;
+    let service = BridgeService::open(config).await?;
+    let cfg = service.config();
+    let output = DoctorOutput {
+        status: "ok",
+        git_version,
+        home_dir: cfg.home_dir.display().to_string(),
+        db_path: cfg.db_path.display().to_string(),
+        snapshots_dir: cfg.snapshots_dir.display().to_string(),
+    };
+    print_doctor(&output, json)
+}
+
+async fn handle_init(
+    config: RelayTraceConfig,
+    args: InitArgs,
+    json: bool,
+) -> Result<(), CoreError> {
+    let service = BridgeService::open(config).await?;
+    let project = service.init_project(&args.path, args.name).await?;
+    print_project(&project, json)
+}
+
+async fn handle_snapshot(
+    config: RelayTraceConfig,
+    args: SnapshotArgs,
+    json: bool,
+) -> Result<(), CoreError> {
+    let service = BridgeService::open(config).await?;
+    let project = service.resolve_project(&args.path).await?;
+    let snapshot = service
+        .take_snapshot(&project.id, args.task.as_deref(), &args.message)
+        .await?;
+    let output = SnapshotOutput::from(snapshot);
+    print_snapshot(&output, json)
+}
+
+async fn handle_diff(
+    config: RelayTraceConfig,
+    args: DiffArgs,
+    json: bool,
+) -> Result<(), CoreError> {
+    let service = BridgeService::open(config).await?;
+    let project = service.resolve_project(&args.project).await?;
+    let to_snapshot = service.db().get_snapshot(&args.to_snapshot_id).await?;
+    if to_snapshot.project_id != project.id {
+        return Err(CoreError::InvalidState(format!(
+            "snapshot {} does not belong to project {}",
+            args.to_snapshot_id, project.id
+        )));
+    }
+
+    let from_id = args
+        .from
+        .as_deref()
+        .or(to_snapshot.parent_snapshot_id.as_deref());
+    let options = DiffOptions {
+        max_bytes: args.max_bytes,
+        path_filters: args.path,
+    };
+    let diff = service
+        .diff_snapshots(&project.id, from_id, &args.to_snapshot_id, &options)
+        .await?;
+    print_diff(&diff, json)
+}
+
+async fn handle_status(
+    config: RelayTraceConfig,
+    args: StatusArgs,
+    json: bool,
+) -> Result<(), CoreError> {
+    let service = BridgeService::open(config).await?;
+    let project = service.resolve_project(&args.path).await?;
+    let latest_snapshot = service
+        .db()
+        .get_latest_snapshot_for_project(&project.id)
+        .await?;
+    let tasks = service.db().list_tasks(&project.id).await?;
+    let pending_reviews = service.db().list_pending_reviews(&project.id).await?;
+
+    let output = StatusOutput {
+        project,
+        latest_snapshot,
+        task_counts: TaskStatusCounts::from_tasks(&tasks),
+        pending_review_count: pending_reviews.len(),
+    };
+    print_status(&output, json)
+}
+
+async fn handle_task(
+    config: RelayTraceConfig,
+    command: TaskCommand,
+    json: bool,
+) -> Result<(), CoreError> {
+    let service = BridgeService::open(config).await?;
+    match command {
+        TaskCommand::Create(args) => handle_task_create(&service, args, json).await,
+        TaskCommand::List(args) => handle_task_list(&service, &args.project, json).await,
+        TaskCommand::Update(args) => handle_task_update(&service, args, json).await,
+    }
+}
+
+async fn handle_task_create(
+    service: &BridgeService,
+    args: TaskCreateArgs,
+    json: bool,
+) -> Result<(), CoreError> {
+    let project = service.resolve_project(&args.project).await?;
+    let task = service
+        .db()
+        .create_task(CreateTask {
+            project_id: project.id,
+            title: args.title,
+            goal: args.goal,
+            created_by_agent: args.agent,
+        })
+        .await?;
+    print_task(&task, json)
+}
+
+async fn handle_task_list(
+    service: &BridgeService,
+    project_path: &Path,
+    json: bool,
+) -> Result<(), CoreError> {
+    let project = service.resolve_project(project_path).await?;
+    let tasks = service.db().list_tasks(&project.id).await?;
+    let mut entries = Vec::with_capacity(tasks.len());
+    for task in tasks {
+        let metrics = service.db().get_task_metrics(&task.id).await?;
+        entries.push(TaskListEntry { task, metrics });
+    }
+    print_task_list(&entries, json)
+}
+
+async fn handle_task_update(
+    service: &BridgeService,
+    args: TaskUpdateArgs,
+    json: bool,
+) -> Result<(), CoreError> {
+    let progress = match args.progress {
+        Some(value) => value,
+        None => service.db().get_task(&args.task_id).await?.progress_pct,
+    };
+    let task = service
+        .db()
+        .update_task_status(&args.task_id, args.status.into(), progress)
+        .await?;
+    print_task(&task, json)
+}
+
+async fn handle_review(
+    config: RelayTraceConfig,
+    command: ReviewCommand,
+    json: bool,
+) -> Result<(), CoreError> {
+    let service = BridgeService::open(config).await?;
+    match command {
+        ReviewCommand::List(args) => {
+            let project = service.resolve_project(&args.project).await?;
+            let reviews = service.db().list_pending_reviews(&project.id).await?;
+            print_review_list(&reviews, json)
+        }
+        ReviewCommand::Decide(args) => handle_review_decide(&service, args, json).await,
+    }
+}
+
+async fn handle_review_decide(
+    service: &BridgeService,
+    args: ReviewDecideArgs,
+    json: bool,
+) -> Result<(), CoreError> {
+    let review = service
+        .db()
+        .decide_review(
+            &args.review_id,
+            args.decision.into(),
+            args.instructions,
+            None,
+        )
+        .await?;
+    print_review(&review, json)
 }

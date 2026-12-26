@@ -1,11 +1,19 @@
-//! Core storage, models, and error types for `relaytrace`.
+//! Core storage, configuration, Shadow Git engine, models, and error types for `relaytrace`.
 
 #![forbid(unsafe_code)]
 
+pub mod config;
 pub mod db;
 pub mod error;
 pub mod models;
+pub mod service;
+pub mod shadow_git;
 
+pub use config::RelayTraceConfig;
 pub use db::Database;
 pub use error::CoreError;
 pub use models::*;
+pub use service::BridgeService;
+pub use shadow_git::{
+    DiffOptions, DiffResult, EMPTY_TREE_SHA, FileChange, FileChangeStatus, SnapshotCapture,
+};
