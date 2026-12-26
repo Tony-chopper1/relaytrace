@@ -223,3 +223,48 @@ fn test_cli_uninitialized_project_fails_cleanly() {
         "unexpected panic in stderr: {stderr}"
     );
 }
+
+#[test]
+fn test_cli_graph_mermaid_and_json() {
+    let temp = TempDirGuard::new("graph");
+    let home = temp.path.join("home");
+    let repo = temp.path.join("graph-proj");
+    std::fs::create_dir_all(&repo).expect("create project dir");
+    let repo_arg = repo.to_string_lossy().into_owned();
+
+    let project = run_cli_json(&home, &["init", &repo_arg, "--json"]);
+    let _ = run_cli_json(
+        &home,
+        &[
+            "task",
+            "create",
+            "--title",
+            "Render graph",
+            "--goal",
+            "Emit Mermaid diagram from CLI",
+            "--project",
+            &repo_arg,
+            "--json",
+        ],
+    );
+
+    let mermaid_output = run_cli(&home, &["graph", &repo_arg]);
+    assert!(
+        mermaid_output.status.success(),
+        "relaytrace graph failed: {}",
+        String::from_utf8_lossy(&mermaid_output.stderr)
+    );
+    let mermaid = String::from_utf8(mermaid_output.stdout).expect("utf8 mermaid stdout");
+    assert!(mermaid.starts_with("graph TD"));
+    assert!(mermaid.contains("Render graph"));
+
+    let graph_json = run_cli_json(&home, &["graph", &repo_arg, "--json"]);
+    assert_eq!(graph_json["summary"]["project_id"], project["id"]);
+    assert_eq!(graph_json["summary"]["total_tasks"], 1);
+    assert!(
+        graph_json["mermaid"]
+            .as_str()
+            .expect("mermaid json field")
+            .starts_with("graph TD")
+    );
+}

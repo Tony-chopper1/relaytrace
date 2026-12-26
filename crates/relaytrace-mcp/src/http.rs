@@ -3,7 +3,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use axum::extract::{Path as AxumPath, Query, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -123,6 +123,12 @@ struct DiffQuery {
     max_bytes: Option<usize>,
 }
 
+#[derive(Debug, Deserialize)]
+struct GraphQuery {
+    task_id: Option<String>,
+    format: Option<String>,
+}
+
 /// Builds the Axum router mounting `/health`, stateless Streamable HTTP `/mcp`,
 /// silent `/hooks/*` telemetry endpoints, and local `/api/*` REST routes.
 pub fn build_http_router(
@@ -156,6 +162,7 @@ pub fn build_http_router(
         .route("/hooks/turn-end", post(hook_turn_end))
         .route("/api/projects", get(list_projects))
         .route("/api/projects/{project_id}/overview", get(project_overview))
+        .route("/api/projects/{project_id}/graph", get(project_graph))
         .route("/api/handoffs/{handoff_id}/packet", get(handoff_packet))
         .route("/api/handoffs/{handoff_id}/reviews", post(create_review))
         .route("/api/reviews/{review_id}/decide", post(decide_review))
@@ -254,8 +261,7 @@ async fn record_hook_event(
         None => "{}".to_string(),
     };
     let event = service
-        .db()
-        .record_event(RecordEvent {
+        .record_event_with_auto_links(RecordEvent {
             project_id: project.id,
             task_id,
             snapshot_id: None,
@@ -403,8 +409,7 @@ async fn decide_review(
 ) -> Result<Json<Review>, ApiError> {
     let review = state
         .service
-        .db()
-        .decide_review(
+        .decide_review_with_auto_links(
             &review_id,
             body.decision,
             body.final_instructions,
@@ -412,6 +417,32 @@ async fn decide_review(
         )
         .await?;
     Ok(Json(review))
+}
+
+async fn project_graph(
+    State(state): State<HttpState>,
+    AxumPath(project_id): AxumPath<String>,
+    Query(query): Query<GraphQuery>,
+) -> Result<Response, ApiError> {
+    let graph = match query.task_id.as_deref() {
+        Some(task_id) => state.service.build_task_graph(&project_id, task_id).await?,
+        None => state.service.build_project_graph(&project_id).await?,
+    };
+    match query.format.as_deref() {
+        None | Some("json") => Ok(Json(graph).into_response()),
+        Some("mermaid") => Ok((
+            StatusCode::OK,
+            [(
+                header::CONTENT_TYPE,
+                HeaderValue::from_static("text/plain; charset=utf-8"),
+            )],
+            graph.mermaid,
+        )
+            .into_response()),
+        Some(other) => Err(ApiError(CoreError::InvalidState(format!(
+            "unsupported graph format: {other} (expected `json` or `mermaid`)"
+        )))),
+    }
 }
 
 async fn snapshot_diff(

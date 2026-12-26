@@ -15,13 +15,13 @@ use tokio::process::Command;
 use tracing_subscriber::EnvFilter;
 
 use crate::cli::{
-    Cli, Commands, DiffArgs, InitArgs, ReviewCommand, ReviewDecideArgs, ServeArgs, SnapshotArgs,
-    StatusArgs, TaskCommand, TaskCreateArgs, TaskUpdateArgs,
+    Cli, Commands, DiffArgs, GraphArgs, InitArgs, ReviewCommand, ReviewDecideArgs, ServeArgs,
+    SnapshotArgs, StatusArgs, TaskCommand, TaskCreateArgs, TaskUpdateArgs,
 };
 use crate::output::{
     DoctorOutput, SnapshotOutput, StatusOutput, TaskListEntry, TaskStatusCounts, print_diff,
-    print_doctor, print_error, print_project, print_review, print_review_list, print_snapshot,
-    print_status, print_task, print_task_list,
+    print_doctor, print_error, print_json, print_project, print_review, print_review_list,
+    print_snapshot, print_status, print_task, print_task_list,
 };
 
 #[tokio::main]
@@ -55,6 +55,7 @@ async fn run(cli: Cli) -> Result<(), CliError> {
             .map_err(Into::into),
         Commands::Mcp => handle_mcp(config).await,
         Commands::Serve(args) => handle_serve(config, args).await,
+        Commands::Graph(args) => handle_graph(config, args, json).await.map_err(Into::into),
     }
 }
 
@@ -110,6 +111,34 @@ async fn handle_serve(config: RelayTraceConfig, args: ServeArgs) -> Result<(), C
     let addr = SocketAddr::new(args.host, args.port);
     let service = Arc::new(BridgeService::open(config).await?);
     relaytrace_mcp::serve_http(service, addr).await?;
+    Ok(())
+}
+
+async fn handle_graph(
+    config: RelayTraceConfig,
+    args: GraphArgs,
+    json: bool,
+) -> Result<(), CoreError> {
+    let service = BridgeService::open(config).await?;
+    let project = service.resolve_project(&args.path).await?;
+    let graph = match args.task.as_deref() {
+        Some(task_id) => service.build_task_graph(&project.id, task_id).await?,
+        None => service.build_project_graph(&project.id).await?,
+    };
+    if json {
+        return print_json(&graph);
+    }
+    if let Some(out_path) = args.out {
+        if let Some(parent) = out_path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(&out_path, &graph.mermaid)?;
+        println!("Wrote Mermaid graph to {}", out_path.display());
+    } else {
+        print!("{}", graph.mermaid);
+    }
     Ok(())
 }
 
@@ -312,8 +341,7 @@ async fn handle_review_decide(
     json: bool,
 ) -> Result<(), CoreError> {
     let review = service
-        .db()
-        .decide_review(
+        .decide_review_with_auto_links(
             &args.review_id,
             args.decision.into(),
             args.instructions,

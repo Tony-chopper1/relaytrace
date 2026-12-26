@@ -27,6 +27,8 @@ pub struct StartOrResumeTaskParams {
     pub goal: Option<String>,
     /// Initialize the project automatically if not yet registered (defaults to false).
     pub auto_init: Option<bool>,
+    /// Optional task IDs in the same project that a newly created task depends on.
+    pub depends_on_task_ids: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
@@ -119,6 +121,15 @@ pub struct LinkNodesParams {
     pub relation: String,
     /// Optional edge weight (defaults to 1.0).
     pub weight: Option<f64>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct GetProjectGraphParams {
+    /// Path to the registered project root directory.
+    pub project_path: String,
+    /// Optional task ID to drill into; omit for project-level overview.
+    pub task_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]

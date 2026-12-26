@@ -523,10 +523,51 @@ async fn test_streamable_http_mcp_roundtrip() {
         "submit_review",
         "get_approved_feedback",
         "link_nodes",
+        "get_project_graph",
     ]
     .into_iter()
     .collect();
     assert_eq!(tool_names, expected);
+
+    // Verify graph endpoint in both JSON and Mermaid text formats.
+    let graph_json_resp = server
+        .client
+        .get(format!(
+            "{}/api/projects/{}/graph",
+            server.base_url, project.id
+        ))
+        .send()
+        .await
+        .expect("GET graph json");
+    assert_eq!(graph_json_resp.status(), StatusCode::OK);
+    let graph_json: Value = graph_json_resp.json().await.expect("parse graph json");
+    assert_eq!(graph_json["summary"]["project_id"], project.id);
+    assert!(
+        graph_json["mermaid"]
+            .as_str()
+            .expect("mermaid field")
+            .starts_with("graph TD")
+    );
+
+    let graph_mermaid_resp = server
+        .client
+        .get(format!(
+            "{}/api/projects/{}/graph?format=mermaid",
+            server.base_url, project.id
+        ))
+        .send()
+        .await
+        .expect("GET graph mermaid");
+    assert_eq!(graph_mermaid_resp.status(), StatusCode::OK);
+    assert!(
+        graph_mermaid_resp
+            .headers()
+            .get("content-type")
+            .and_then(|v| v.to_str().ok())
+            .is_some_and(|ct| ct.starts_with("text/plain"))
+    );
+    let graph_mermaid = graph_mermaid_resp.text().await.expect("graph mermaid text");
+    assert!(graph_mermaid.starts_with("graph TD"));
 
     let call_resp = server
         .client

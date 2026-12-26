@@ -14,9 +14,10 @@ use serde::Serialize;
 
 use crate::params::{
     ApprovedFeedbackResponse, GetApprovedFeedbackParams, GetHandoffContextParams,
-    GetProjectStatusParams, HandoffContextResponse, LinkNodesParams, LogActivityParams,
-    ProjectStatusResponse, StartOrResumeTaskParams, StartOrResumeTaskResponse, SubmitHandoffParams,
-    SubmitHandoffResponse, SubmitReviewParams, SubmitReviewResponse, TaskWithMetrics,
+    GetProjectGraphParams, GetProjectStatusParams, HandoffContextResponse, LinkNodesParams,
+    LogActivityParams, ProjectStatusResponse, StartOrResumeTaskParams, StartOrResumeTaskResponse,
+    SubmitHandoffParams, SubmitHandoffResponse, SubmitReviewParams, SubmitReviewResponse,
+    TaskWithMetrics,
 };
 
 const MAX_DIFF_BYTES: usize = 65_536;
@@ -129,6 +130,17 @@ impl RelayTraceMcpServer {
         let result = self.run_link_nodes(params).await;
         domain_result(result)
     }
+
+    #[tool(
+        description = "Return the dual-zoom lineage graph (summary, nodes, edges, and Mermaid syntax) for a project overview or specific task drilldown."
+    )]
+    async fn get_project_graph(
+        &self,
+        Parameters(params): Parameters<GetProjectGraphParams>,
+    ) -> Result<CallToolResult, McpError> {
+        let result = self.run_get_project_graph(params).await;
+        domain_result(result)
+    }
 }
 
 impl RelayTraceMcpServer {
@@ -196,6 +208,16 @@ impl RelayTraceMcpServer {
             None => {
                 let title = require_non_empty(params.title, "title")?;
                 let goal = require_non_empty(params.goal, "goal")?;
+                let depends_on = params.depends_on_task_ids.unwrap_or_default();
+                for dep_id in &depends_on {
+                    let dep_task = db.get_task(dep_id).await?;
+                    if dep_task.project_id != project.id {
+                        return Err(CoreError::InvalidState(format!(
+                            "dependency task {dep_id} does not belong to project {}",
+                            project.id
+                        )));
+                    }
+                }
                 let created = db
                     .create_task(CreateTask {
                         project_id: project.id.clone(),
@@ -204,8 +226,23 @@ impl RelayTraceMcpServer {
                         created_by_agent: params.agent_id,
                     })
                     .await?;
-                db.update_task_status(&created.id, TaskStatus::InProgress, 0)
-                    .await?
+                let started = db
+                    .update_task_status(&created.id, TaskStatus::InProgress, 0)
+                    .await?;
+                for dep_id in depends_on {
+                    let _ = db
+                        .add_graph_edge(NewGraphEdge {
+                            project_id: project.id.clone(),
+                            from_type: NodeType::Task,
+                            from_id: started.id.clone(),
+                            to_type: NodeType::Task,
+                            to_id: dep_id,
+                            relation: EdgeRelation::DependsOn,
+                            weight: 1.0,
+                        })
+                        .await?;
+                }
+                started
             }
         };
 
@@ -248,17 +285,18 @@ impl RelayTraceMcpServer {
             None => "{}".to_string(),
         };
 
-        db.record_event(RecordEvent {
-            project_id: project.id,
-            task_id: params.task_id,
-            snapshot_id: None,
-            event_type,
-            agent_id: params.agent_id,
-            content: params.content,
-            metadata_json,
-            telemetry_source: TelemetrySource::Mcp,
-        })
-        .await
+        self.service
+            .record_event_with_auto_links(RecordEvent {
+                project_id: project.id,
+                task_id: params.task_id,
+                snapshot_id: None,
+                event_type,
+                agent_id: params.agent_id,
+                content: params.content,
+                metadata_json,
+                telemetry_source: TelemetrySource::Mcp,
+            })
+            .await
     }
 
     async fn run_submit_handoff(
@@ -491,6 +529,20 @@ impl RelayTraceMcpServer {
                 weight: params.weight.unwrap_or(1.0),
             })
             .await
+    }
+
+    async fn run_get_project_graph(
+        &self,
+        params: GetProjectGraphParams,
+    ) -> Result<relaytrace_core::GraphOutput, CoreError> {
+        let project = self
+            .service
+            .resolve_project(Path::new(&params.project_path))
+            .await?;
+        match params.task_id.as_deref() {
+            Some(task_id) => self.service.build_task_graph(&project.id, task_id).await,
+            None => self.service.build_project_graph(&project.id).await,
+        }
     }
 }
 

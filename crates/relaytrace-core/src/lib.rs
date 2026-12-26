@@ -5,6 +5,7 @@
 pub mod config;
 pub mod db;
 pub mod error;
+pub mod graph;
 pub mod models;
 pub mod packet;
 pub mod service;
@@ -13,6 +14,10 @@ pub mod shadow_git;
 pub use config::RelayTraceConfig;
 pub use db::Database;
 pub use error::CoreError;
+pub use graph::{
+    GraphLink, GraphNode, GraphOutput, GraphSummary, GraphZoom, ProjectGraphData,
+    sanitize_mermaid_label,
+};
 pub use models::*;
 pub use packet::format_handoff_markdown;
 pub use service::BridgeService;

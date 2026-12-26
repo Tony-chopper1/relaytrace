@@ -51,6 +51,24 @@ pub enum Commands {
 
     /// Run the local HTTP daemon exposing /mcp, /hooks/*, and /api/*.
     Serve(ServeArgs),
+
+    /// Generate a project overview or task drilldown Mermaid lineage graph.
+    Graph(GraphArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct GraphArgs {
+    /// Path to the registered project root directory.
+    #[arg(default_value = ".")]
+    pub path: PathBuf,
+
+    /// Optional task ID for task-level drilldown.
+    #[arg(long = "task")]
+    pub task: Option<String>,
+
+    /// Optional file path to write the rendered Mermaid output to.
+    #[arg(long = "out", value_name = "FILE_PATH")]
+    pub out: Option<PathBuf>,
 }
 
 #[derive(Debug, Args)]

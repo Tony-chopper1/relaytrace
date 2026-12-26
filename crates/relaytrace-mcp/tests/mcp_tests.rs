@@ -120,7 +120,7 @@ fn run_user_git(repo: &Path, args: &[&str]) -> String {
 }
 
 #[tokio::test]
-async fn test_list_tools_exposes_all_8_tools_with_valid_schemas() {
+async fn test_list_tools_exposes_all_9_tools_with_valid_schemas() {
     let temp = TempDirGuard::new("list-tools");
     let service = setup_service(&temp.path.join("home")).await;
     let (client, server_task) = connect_pair(service).await;
@@ -136,6 +136,7 @@ async fn test_list_tools_exposes_all_8_tools_with_valid_schemas() {
         "submit_review",
         "get_approved_feedback",
         "link_nodes",
+        "get_project_graph",
     ]
     .into_iter()
     .collect();
@@ -338,6 +339,38 @@ async fn test_full_two_agent_handoff_and_human_gate_loop() {
             .expect("handoffs")
             .len(),
         1
+    );
+
+    // Verify get_project_graph works for both project overview and task drilldown.
+    let project_graph = call_tool_json(
+        &client,
+        "get_project_graph",
+        json!({ "project_path": repo_path }),
+    )
+    .await;
+    assert_eq!(project_graph["summary"]["total_tasks"], 1);
+    assert!(
+        project_graph["mermaid"]
+            .as_str()
+            .expect("mermaid string")
+            .starts_with("graph TD")
+    );
+
+    let task_graph = call_tool_json(
+        &client,
+        "get_project_graph",
+        json!({
+            "project_path": repo_path,
+            "task_id": task_id
+        }),
+    )
+    .await;
+    assert_eq!(task_graph["summary"]["zoom"], format!("task:{task_id}"));
+    assert!(
+        task_graph["mermaid"]
+            .as_str()
+            .expect("task mermaid string")
+            .contains("reviewed_by")
     );
 
     // Real user repo git metadata must remain completely untouched.

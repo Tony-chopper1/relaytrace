@@ -5,7 +5,11 @@ use uuid::Uuid;
 use crate::config::RelayTraceConfig;
 use crate::db::Database;
 use crate::error::CoreError;
-use crate::models::{Project, RecordSnapshot, Snapshot};
+use crate::graph::{self, GraphOutput, ProjectGraphData};
+use crate::models::{
+    EdgeRelation, Event, EventType, HumanStatus, NewGraphEdge, NodeType, Project, RecordEvent,
+    RecordSnapshot, Review, Snapshot,
+};
 use crate::packet::format_handoff_markdown;
 use crate::shadow_git::{self, DiffOptions, DiffResult};
 
@@ -249,5 +253,117 @@ impl BridgeService {
             &events,
             diff.as_ref(),
         ))
+    }
+
+    /// Builds the project-level overview lineage graph with rolled-up task metrics.
+    pub async fn build_project_graph(&self, project_id: &str) -> Result<GraphOutput, CoreError> {
+        let project = self.db.get_project_by_id(project_id).await?;
+        let tasks = self.db.list_tasks(&project.id).await?;
+        let snapshots = self.db.list_snapshots_for_project(&project.id).await?;
+        let events = self.db.list_events_for_project(&project.id).await?;
+        let handoffs = self.db.list_handoffs_for_project(&project.id).await?;
+        let reviews = self.db.list_reviews_for_project(&project.id).await?;
+        let edges = self.db.list_graph_edges(&project.id).await?;
+        let data = ProjectGraphData {
+            project: &project,
+            tasks: &tasks,
+            snapshots: &snapshots,
+            events: &events,
+            handoffs: &handoffs,
+            reviews: &reviews,
+            edges: &edges,
+        };
+        Ok(graph::build_project_graph(&data))
+    }
+
+    /// Builds the task-level drilldown lineage graph for a specific task in `project_id`.
+    pub async fn build_task_graph(
+        &self,
+        project_id: &str,
+        task_id: &str,
+    ) -> Result<GraphOutput, CoreError> {
+        let project = self.db.get_project_by_id(project_id).await?;
+        let tasks = self.db.list_tasks(&project.id).await?;
+        let snapshots = self.db.list_snapshots_for_project(&project.id).await?;
+        let events = self.db.list_events_for_project(&project.id).await?;
+        let handoffs = self.db.list_handoffs_for_project(&project.id).await?;
+        let reviews = self.db.list_reviews_for_project(&project.id).await?;
+        let edges = self.db.list_graph_edges(&project.id).await?;
+        let data = ProjectGraphData {
+            project: &project,
+            tasks: &tasks,
+            snapshots: &snapshots,
+            events: &events,
+            handoffs: &handoffs,
+            reviews: &reviews,
+            edges: &edges,
+        };
+        graph::build_task_graph(&data, task_id)
+    }
+
+    /// Records an event and deterministically links errors to the task's latest prompt.
+    pub async fn record_event_with_auto_links(
+        &self,
+        input: RecordEvent,
+    ) -> Result<Event, CoreError> {
+        let event = self.db.record_event(input).await?;
+        if event.event_type == EventType::Error
+            && let Some(task_id) = event.task_id.as_deref()
+            && let Some(prompt) = self.db.get_latest_prompt_for_task(task_id).await?
+        {
+            let _ = self
+                .db
+                .add_graph_edge(NewGraphEdge {
+                    project_id: event.project_id.clone(),
+                    from_type: NodeType::Event,
+                    from_id: prompt.id,
+                    to_type: NodeType::Event,
+                    to_id: event.id.clone(),
+                    relation: EdgeRelation::CausedErrorIn,
+                    weight: 1.0,
+                })
+                .await?;
+        }
+        Ok(event)
+    }
+
+    /// Decides a pending review and links approved/edited reviews to their `resolved_snapshot_id`.
+    pub async fn decide_review_with_auto_links(
+        &self,
+        review_id: &str,
+        decision: HumanStatus,
+        final_instructions: Option<String>,
+        resolved_snapshot_id: Option<String>,
+    ) -> Result<Review, CoreError> {
+        let review = self
+            .db
+            .decide_review(
+                review_id,
+                decision,
+                final_instructions,
+                resolved_snapshot_id,
+            )
+            .await?;
+        if let Some(snap_id) = review.resolved_snapshot_id.as_deref()
+            && matches!(
+                review.human_status,
+                HumanStatus::Approved | HumanStatus::Edited
+            )
+        {
+            let handoff = self.db.get_handoff(&review.handoff_id).await?;
+            let _ = self
+                .db
+                .add_graph_edge(NewGraphEdge {
+                    project_id: handoff.project_id,
+                    from_type: NodeType::Review,
+                    from_id: review.id.clone(),
+                    to_type: NodeType::Snapshot,
+                    to_id: snap_id.to_string(),
+                    relation: EdgeRelation::FixedBy,
+                    weight: 1.0,
+                })
+                .await?;
+        }
+        Ok(review)
     }
 }

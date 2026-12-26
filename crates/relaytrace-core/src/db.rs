@@ -47,6 +47,9 @@ const SELECT_SNAPSHOT_BY_ID_SQL: &str = "SELECT id, project_id, task_id, parent_
 const LIST_SNAPSHOTS_BY_TASK_SQL: &str = "SELECT id, project_id, task_id, parent_snapshot_id, \
      commit_sha, ref_name, files_changed_json, diff_stat, created_at FROM snapshots \
      WHERE task_id = ? ORDER BY created_at ASC, rowid ASC";
+const LIST_SNAPSHOTS_BY_PROJECT_SQL: &str = "SELECT id, project_id, task_id, parent_snapshot_id, \
+     commit_sha, ref_name, files_changed_json, diff_stat, created_at FROM snapshots \
+     WHERE project_id = ? ORDER BY created_at ASC, rowid ASC";
 const SELECT_LATEST_SNAPSHOT_BY_PROJECT_SQL: &str = "SELECT id, project_id, task_id, parent_snapshot_id, \
      commit_sha, ref_name, files_changed_json, diff_stat, created_at FROM snapshots \
      WHERE project_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1";
@@ -59,6 +62,12 @@ const SELECT_EVENT_BY_ID_SQL: &str = "SELECT id, project_id, task_id, snapshot_i
 const LIST_EVENTS_BY_TASK_SQL: &str = "SELECT id, project_id, task_id, snapshot_id, event_type, \
      agent_id, content, metadata_json, telemetry_source, created_at FROM events \
      WHERE task_id = ? ORDER BY created_at ASC, rowid ASC";
+const LIST_EVENTS_BY_PROJECT_SQL: &str = "SELECT id, project_id, task_id, snapshot_id, event_type, \
+     agent_id, content, metadata_json, telemetry_source, created_at FROM events \
+     WHERE project_id = ? ORDER BY created_at ASC, rowid ASC";
+const SELECT_LATEST_PROMPT_BY_TASK_SQL: &str = "SELECT id, project_id, task_id, snapshot_id, event_type, \
+     agent_id, content, metadata_json, telemetry_source, created_at FROM events \
+     WHERE task_id = ? AND event_type = 'prompt' ORDER BY created_at DESC, rowid DESC LIMIT 1";
 
 const INSERT_HANDOFF_SQL: &str = "INSERT INTO handoffs \
      (id, project_id, task_id, from_agent, before_snapshot_id, after_snapshot_id, summary, decisions_json, open_questions_json, created_at) \
@@ -90,6 +99,18 @@ const LIST_PENDING_REVIEWS_SQL: &str = "SELECT r.id, r.handoff_id, r.reviewer_ag
      FROM reviews r \
      INNER JOIN handoffs h ON h.id = r.handoff_id \
      WHERE h.project_id = ? AND r.human_status = 'pending' \
+     ORDER BY r.created_at ASC, r.rowid ASC";
+const LIST_REVIEWS_BY_PROJECT_SQL: &str = "SELECT r.id, r.handoff_id, r.reviewer_agent, r.feedback, \
+     r.proposed_instructions, r.human_status, r.human_final_instructions, r.resolved_snapshot_id, r.created_at, r.reviewed_at \
+     FROM reviews r \
+     INNER JOIN handoffs h ON h.id = r.handoff_id \
+     WHERE h.project_id = ? \
+     ORDER BY r.created_at ASC, r.rowid ASC";
+const LIST_REVIEWS_BY_TASK_SQL: &str = "SELECT r.id, r.handoff_id, r.reviewer_agent, r.feedback, \
+     r.proposed_instructions, r.human_status, r.human_final_instructions, r.resolved_snapshot_id, r.created_at, r.reviewed_at \
+     FROM reviews r \
+     INNER JOIN handoffs h ON h.id = r.handoff_id \
+     WHERE h.task_id = ? \
      ORDER BY r.created_at ASC, r.rowid ASC";
 const DECIDE_REVIEW_SQL: &str = "UPDATE reviews \
      SET human_status = ?, human_final_instructions = ?, resolved_snapshot_id = ?, reviewed_at = ? \
@@ -355,6 +376,17 @@ impl Database {
         rows.into_iter().map(TryInto::try_into).collect()
     }
 
+    pub async fn list_snapshots_for_project(
+        &self,
+        project_id: &str,
+    ) -> Result<Vec<Snapshot>, CoreError> {
+        let rows = sqlx::query_as::<_, SnapshotRow>(LIST_SNAPSHOTS_BY_PROJECT_SQL)
+            .bind(project_id)
+            .fetch_all(&self.pool)
+            .await?;
+        rows.into_iter().map(TryInto::try_into).collect()
+    }
+
     pub async fn record_event(&self, input: RecordEvent) -> Result<Event, CoreError> {
         serde_json::from_str::<serde_json::Value>(&input.metadata_json)?;
         let id = new_id();
@@ -387,6 +419,25 @@ impl Database {
             .fetch_all(&self.pool)
             .await?;
         rows.into_iter().map(TryInto::try_into).collect()
+    }
+
+    pub async fn list_events_for_project(&self, project_id: &str) -> Result<Vec<Event>, CoreError> {
+        let rows = sqlx::query_as::<_, EventRow>(LIST_EVENTS_BY_PROJECT_SQL)
+            .bind(project_id)
+            .fetch_all(&self.pool)
+            .await?;
+        rows.into_iter().map(TryInto::try_into).collect()
+    }
+
+    pub async fn get_latest_prompt_for_task(
+        &self,
+        task_id: &str,
+    ) -> Result<Option<Event>, CoreError> {
+        let row = sqlx::query_as::<_, EventRow>(SELECT_LATEST_PROMPT_BY_TASK_SQL)
+            .bind(task_id)
+            .fetch_optional(&self.pool)
+            .await?;
+        row.map(TryInto::try_into).transpose()
     }
 
     pub async fn create_handoff(&self, input: CreateHandoff) -> Result<Handoff, CoreError> {
@@ -489,6 +540,25 @@ impl Database {
     pub async fn list_pending_reviews(&self, project_id: &str) -> Result<Vec<Review>, CoreError> {
         let rows = sqlx::query_as::<_, ReviewRow>(LIST_PENDING_REVIEWS_SQL)
             .bind(project_id)
+            .fetch_all(&self.pool)
+            .await?;
+        rows.into_iter().map(TryInto::try_into).collect()
+    }
+
+    pub async fn list_reviews_for_project(
+        &self,
+        project_id: &str,
+    ) -> Result<Vec<Review>, CoreError> {
+        let rows = sqlx::query_as::<_, ReviewRow>(LIST_REVIEWS_BY_PROJECT_SQL)
+            .bind(project_id)
+            .fetch_all(&self.pool)
+            .await?;
+        rows.into_iter().map(TryInto::try_into).collect()
+    }
+
+    pub async fn list_reviews_for_task(&self, task_id: &str) -> Result<Vec<Review>, CoreError> {
+        let rows = sqlx::query_as::<_, ReviewRow>(LIST_REVIEWS_BY_TASK_SQL)
+            .bind(task_id)
             .fetch_all(&self.pool)
             .await?;
         rows.into_iter().map(TryInto::try_into).collect()
