@@ -3,6 +3,7 @@
 mod cli;
 mod output;
 
+use std::net::SocketAddr;
 use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -14,8 +15,8 @@ use tokio::process::Command;
 use tracing_subscriber::EnvFilter;
 
 use crate::cli::{
-    Cli, Commands, DiffArgs, InitArgs, ReviewCommand, ReviewDecideArgs, SnapshotArgs, StatusArgs,
-    TaskCommand, TaskCreateArgs, TaskUpdateArgs,
+    Cli, Commands, DiffArgs, InitArgs, ReviewCommand, ReviewDecideArgs, ServeArgs, SnapshotArgs,
+    StatusArgs, TaskCommand, TaskCreateArgs, TaskUpdateArgs,
 };
 use crate::output::{
     DoctorOutput, SnapshotOutput, StatusOutput, TaskListEntry, TaskStatusCounts, print_diff,
@@ -53,6 +54,7 @@ async fn run(cli: Cli) -> Result<(), CliError> {
             .await
             .map_err(Into::into),
         Commands::Mcp => handle_mcp(config).await,
+        Commands::Serve(args) => handle_serve(config, args).await,
     }
 }
 
@@ -100,6 +102,14 @@ async fn handle_mcp(config: RelayTraceConfig) -> Result<(), CliError> {
     );
     let service = Arc::new(BridgeService::open(config).await?);
     relaytrace_mcp::serve_stdio(service).await?;
+    Ok(())
+}
+
+async fn handle_serve(config: RelayTraceConfig, args: ServeArgs) -> Result<(), CliError> {
+    init_stderr_tracing();
+    let addr = SocketAddr::new(args.host, args.port);
+    let service = Arc::new(BridgeService::open(config).await?);
+    relaytrace_mcp::serve_http(service, addr).await?;
     Ok(())
 }
 

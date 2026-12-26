@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod http;
 pub mod params;
 pub mod server;
 
@@ -12,6 +13,7 @@ use rmcp::ServiceExt;
 use rmcp::service::ServerInitializeError;
 use thiserror::Error;
 
+pub use http::{build_http_router, serve_http};
 pub use params::*;
 pub use relaytrace_core;
 pub use server::RelayTraceMcpServer;
@@ -24,6 +26,9 @@ pub enum McpServerError {
 
     #[error("mcp server task failed: {0}")]
     Join(#[from] tokio::task::JoinError),
+
+    #[error("http server io error: {0}")]
+    Io(#[from] std::io::Error),
 }
 
 /// Serves `RelayTraceMcpServer` over stdin/stdout JSON-RPC until the client disconnects (EOF).

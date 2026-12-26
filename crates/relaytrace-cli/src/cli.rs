@@ -1,3 +1,4 @@
+use std::net::IpAddr;
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -47,6 +48,20 @@ pub enum Commands {
 
     /// Run the stateless MCP server over stdio (logs routed strictly to stderr).
     Mcp,
+
+    /// Run the local HTTP daemon exposing /mcp, /hooks/*, and /api/*.
+    Serve(ServeArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct ServeArgs {
+    /// Interface IP address to bind.
+    #[arg(long, default_value = "127.0.0.1")]
+    pub host: IpAddr,
+
+    /// TCP port to bind.
+    #[arg(long, default_value_t = 4317)]
+    pub port: u16,
 }
 
 #[derive(Debug, Args)]

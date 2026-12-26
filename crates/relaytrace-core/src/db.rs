@@ -20,6 +20,8 @@ const SELECT_PROJECT_BY_ID_SQL: &str = "SELECT id, name, root_path, shadow_repo_
      FROM projects WHERE id = ?";
 const SELECT_PROJECT_BY_PATH_SQL: &str = "SELECT id, name, root_path, shadow_repo_path, created_at \
      FROM projects WHERE root_path = ?";
+const LIST_PROJECTS_SQL: &str = "SELECT id, name, root_path, shadow_repo_path, created_at \
+     FROM projects ORDER BY created_at DESC, rowid DESC";
 
 const INSERT_TASK_SQL: &str = "INSERT INTO tasks \
      (id, project_id, title, goal, status, progress_pct, created_by_agent, created_at, completed_at) \
@@ -33,6 +35,9 @@ const UPDATE_TASK_STATUS_SQL: &str = "UPDATE tasks \
 const LIST_TASKS_BY_PROJECT_SQL: &str = "SELECT id, project_id, title, goal, status, progress_pct, \
      created_by_agent, created_at, completed_at FROM tasks \
      WHERE project_id = ? ORDER BY created_at ASC, rowid ASC";
+const SELECT_ACTIVE_TASK_BY_PROJECT_SQL: &str = "SELECT id, project_id, title, goal, status, progress_pct, \
+     created_by_agent, created_at, completed_at FROM tasks \
+     WHERE project_id = ? AND status = 'in_progress' ORDER BY created_at DESC, rowid DESC LIMIT 1";
 
 const INSERT_SNAPSHOT_SQL: &str = "INSERT INTO snapshots \
      (id, project_id, task_id, parent_snapshot_id, commit_sha, ref_name, files_changed_json, diff_stat, created_at) \
@@ -210,6 +215,13 @@ impl Database {
         Ok(row.into())
     }
 
+    pub async fn list_projects(&self) -> Result<Vec<Project>, CoreError> {
+        let rows = sqlx::query_as::<_, ProjectRow>(LIST_PROJECTS_SQL)
+            .fetch_all(&self.pool)
+            .await?;
+        Ok(rows.into_iter().map(Into::into).collect())
+    }
+
     pub async fn create_task(&self, input: CreateTask) -> Result<Task, CoreError> {
         let id = new_id();
         let created_at = now_rfc3339();
@@ -273,6 +285,18 @@ impl Database {
             .fetch_all(&self.pool)
             .await?;
         rows.into_iter().map(TryInto::try_into).collect()
+    }
+
+    /// Returns the most recently created `in_progress` task for a project, if any.
+    pub async fn get_active_task_for_project(
+        &self,
+        project_id: &str,
+    ) -> Result<Option<Task>, CoreError> {
+        let row = sqlx::query_as::<_, TaskRow>(SELECT_ACTIVE_TASK_BY_PROJECT_SQL)
+            .bind(project_id)
+            .fetch_optional(&self.pool)
+            .await?;
+        row.map(TryInto::try_into).transpose()
     }
 
     pub async fn record_snapshot(&self, input: RecordSnapshot) -> Result<Snapshot, CoreError> {

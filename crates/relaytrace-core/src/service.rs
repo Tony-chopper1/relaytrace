@@ -6,6 +6,7 @@ use crate::config::RelayTraceConfig;
 use crate::db::Database;
 use crate::error::CoreError;
 use crate::models::{Project, RecordSnapshot, Snapshot};
+use crate::packet::format_handoff_markdown;
 use crate::shadow_git::{self, DiffOptions, DiffResult};
 
 /// High-level coordinator combining SQLite persistence with Shadow Git snapshots.
@@ -208,5 +209,45 @@ impl BridgeService {
             options,
         )
         .await
+    }
+
+    /// Builds a self-contained Markdown review packet for pasting into external web chats.
+    pub async fn build_handoff_markdown_packet(
+        &self,
+        handoff_id: &str,
+        max_diff_bytes: usize,
+    ) -> Result<String, CoreError> {
+        let handoff = self.db.get_handoff(handoff_id).await?;
+        let project = self.db.get_project_by_id(&handoff.project_id).await?;
+        let task = self.db.get_task(&handoff.task_id).await?;
+        let metrics = self.db.get_task_metrics(&task.id).await?;
+        let events = self.db.list_events_for_task(&task.id).await?;
+        let diff = match handoff.after_snapshot_id.as_deref() {
+            Some(after_id) => {
+                let options = DiffOptions {
+                    max_bytes: max_diff_bytes,
+                    path_filters: Vec::new(),
+                };
+                Some(
+                    self.diff_snapshots(
+                        &project.id,
+                        handoff.before_snapshot_id.as_deref(),
+                        after_id,
+                        &options,
+                    )
+                    .await?,
+                )
+            }
+            None => None,
+        };
+
+        Ok(format_handoff_markdown(
+            &project,
+            &task,
+            &handoff,
+            &metrics,
+            &events,
+            diff.as_ref(),
+        ))
     }
 }
