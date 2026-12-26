@@ -64,6 +64,15 @@ const SELECT_HANDOFF_BY_ID_SQL: &str = "SELECT id, project_id, task_id, from_age
 const LIST_HANDOFFS_BY_TASK_SQL: &str = "SELECT id, project_id, task_id, from_agent, \
      before_snapshot_id, after_snapshot_id, summary, decisions_json, open_questions_json, created_at \
      FROM handoffs WHERE task_id = ? ORDER BY created_at ASC, rowid ASC";
+const SELECT_LATEST_HANDOFF_BY_TASK_SQL: &str = "SELECT id, project_id, task_id, from_agent, \
+     before_snapshot_id, after_snapshot_id, summary, decisions_json, open_questions_json, created_at \
+     FROM handoffs WHERE task_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1";
+const SELECT_LATEST_HANDOFF_BY_PROJECT_SQL: &str = "SELECT id, project_id, task_id, from_agent, \
+     before_snapshot_id, after_snapshot_id, summary, decisions_json, open_questions_json, created_at \
+     FROM handoffs WHERE project_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1";
+const LIST_HANDOFFS_BY_PROJECT_SQL: &str = "SELECT id, project_id, task_id, from_agent, \
+     before_snapshot_id, after_snapshot_id, summary, decisions_json, open_questions_json, created_at \
+     FROM handoffs WHERE project_id = ? ORDER BY created_at DESC, rowid DESC";
 
 const INSERT_REVIEW_SQL: &str = "INSERT INTO reviews \
      (id, handoff_id, reviewer_agent, feedback, proposed_instructions, human_status, human_final_instructions, resolved_snapshot_id, created_at, reviewed_at) \
@@ -390,6 +399,39 @@ impl Database {
     pub async fn list_handoffs_for_task(&self, task_id: &str) -> Result<Vec<Handoff>, CoreError> {
         let rows = sqlx::query_as::<_, HandoffRow>(LIST_HANDOFFS_BY_TASK_SQL)
             .bind(task_id)
+            .fetch_all(&self.pool)
+            .await?;
+        rows.into_iter().map(TryInto::try_into).collect()
+    }
+
+    pub async fn get_latest_handoff_for_task(
+        &self,
+        task_id: &str,
+    ) -> Result<Option<Handoff>, CoreError> {
+        let row = sqlx::query_as::<_, HandoffRow>(SELECT_LATEST_HANDOFF_BY_TASK_SQL)
+            .bind(task_id)
+            .fetch_optional(&self.pool)
+            .await?;
+        row.map(TryInto::try_into).transpose()
+    }
+
+    pub async fn get_latest_handoff_for_project(
+        &self,
+        project_id: &str,
+    ) -> Result<Option<Handoff>, CoreError> {
+        let row = sqlx::query_as::<_, HandoffRow>(SELECT_LATEST_HANDOFF_BY_PROJECT_SQL)
+            .bind(project_id)
+            .fetch_optional(&self.pool)
+            .await?;
+        row.map(TryInto::try_into).transpose()
+    }
+
+    pub async fn list_handoffs_for_project(
+        &self,
+        project_id: &str,
+    ) -> Result<Vec<Handoff>, CoreError> {
+        let rows = sqlx::query_as::<_, HandoffRow>(LIST_HANDOFFS_BY_PROJECT_SQL)
+            .bind(project_id)
             .fetch_all(&self.pool)
             .await?;
         rows.into_iter().map(TryInto::try_into).collect()

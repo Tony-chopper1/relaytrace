@@ -5,10 +5,13 @@ mod output;
 
 use std::path::Path;
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use clap::Parser;
 use relaytrace_core::{BridgeService, CoreError, CreateTask, DiffOptions, RelayTraceConfig};
+use relaytrace_mcp::McpServerError;
 use tokio::process::Command;
+use tracing_subscriber::EnvFilter;
 
 use crate::cli::{
     Cli, Commands, DiffArgs, InitArgs, ReviewCommand, ReviewDecideArgs, SnapshotArgs, StatusArgs,
@@ -31,19 +34,73 @@ async fn main() -> ExitCode {
     ExitCode::SUCCESS
 }
 
-async fn run(cli: Cli) -> Result<(), CoreError> {
+async fn run(cli: Cli) -> Result<(), CliError> {
     let config = resolve_config(cli.home)?;
     let json = cli.json;
 
     match cli.command {
-        Commands::Doctor => handle_doctor(config, json).await,
-        Commands::Init(args) => handle_init(config, args, json).await,
-        Commands::Snapshot(args) => handle_snapshot(config, args, json).await,
-        Commands::Diff(args) => handle_diff(config, args, json).await,
-        Commands::Status(args) => handle_status(config, args, json).await,
-        Commands::Task(task_args) => handle_task(config, task_args.command, json).await,
-        Commands::Review(review_args) => handle_review(config, review_args.command, json).await,
+        Commands::Doctor => handle_doctor(config, json).await.map_err(Into::into),
+        Commands::Init(args) => handle_init(config, args, json).await.map_err(Into::into),
+        Commands::Snapshot(args) => handle_snapshot(config, args, json)
+            .await
+            .map_err(Into::into),
+        Commands::Diff(args) => handle_diff(config, args, json).await.map_err(Into::into),
+        Commands::Status(args) => handle_status(config, args, json).await.map_err(Into::into),
+        Commands::Task(task_args) => handle_task(config, task_args.command, json)
+            .await
+            .map_err(Into::into),
+        Commands::Review(review_args) => handle_review(config, review_args.command, json)
+            .await
+            .map_err(Into::into),
+        Commands::Mcp => handle_mcp(config).await,
     }
+}
+
+enum CliError {
+    Core(CoreError),
+    Mcp(McpServerError),
+}
+
+impl From<CoreError> for CliError {
+    fn from(err: CoreError) -> Self {
+        Self::Core(err)
+    }
+}
+
+impl From<McpServerError> for CliError {
+    fn from(err: McpServerError) -> Self {
+        Self::Mcp(err)
+    }
+}
+
+impl std::fmt::Display for CliError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Core(err) => err.fmt(f),
+            Self::Mcp(err) => err.fmt(f),
+        }
+    }
+}
+
+fn init_stderr_tracing() {
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter(filter)
+        .with_writer(std::io::stderr)
+        .with_ansi(false)
+        .try_init();
+}
+
+async fn handle_mcp(config: RelayTraceConfig) -> Result<(), CliError> {
+    init_stderr_tracing();
+    tracing::info!(
+        home = %config.home_dir.display(),
+        db = %config.db_path.display(),
+        "starting relaytrace MCP stdio server"
+    );
+    let service = Arc::new(BridgeService::open(config).await?);
+    relaytrace_mcp::serve_stdio(service).await?;
+    Ok(())
 }
 
 fn resolve_config(

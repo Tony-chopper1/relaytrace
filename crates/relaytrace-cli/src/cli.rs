@@ -44,6 +44,9 @@ pub enum Commands {
 
     /// List and decide pending human-gate reviews.
     Review(ReviewArgs),
+
+    /// Run the stateless MCP server over stdio (logs routed strictly to stderr).
+    Mcp,
 }
 
 #[derive(Debug, Args)]
