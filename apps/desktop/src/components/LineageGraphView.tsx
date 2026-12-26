@@ -25,16 +25,17 @@ function loadMermaid(): Promise<MermaidApi> {
         mermaid.initialize({
           startOnLoad: false,
           securityLevel: "strict",
-          theme: "dark",
+          theme: "base",
           themeVariables: {
             darkMode: true,
-            background: "#080b14",
-            primaryColor: "#1e3a8a",
-            primaryTextColor: "#eff6ff",
-            primaryBorderColor: "#3b82f6",
-            secondaryColor: "#4c1d95",
-            tertiaryColor: "#0f172a",
-            lineColor: "#64748b",
+            background: "#08080a",
+            primaryColor: "#16161b",
+            primaryTextColor: "#f4f4f5",
+            primaryBorderColor: "#52525b",
+            lineColor: "#71717a",
+            secondaryColor: "#101014",
+            tertiaryColor: "#1c1c22",
+            edgeLabelBackground: "#0c0c0f",
             fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
           },
         });
@@ -174,11 +175,11 @@ export function LineageGraphView({ projectId, tasks, onNotify }: LineageGraphVie
   if (tasks.length === 0) {
     return (
       <div className="flex h-full items-center justify-center p-8">
-        <div className="max-w-md rounded-xl border border-dashed border-[#26314d] bg-[#101524] p-6 text-center">
-          <GitBranch className="mx-auto mb-2 h-8 w-8 text-violet-400" />
-          <h2 className="text-sm font-semibold text-slate-100">No Lineage Data Yet</h2>
-          <p className="mt-1 text-xs text-slate-400">
-            Create a task via MCP or <code className="font-mono-code">relaytrace task create</code>{" "}
+        <div className="bg-carbon-panel max-w-md rounded-xl border border-dashed border-[#363640] p-6 text-center">
+          <GitBranch className="mx-auto mb-2 h-8 w-8 text-zinc-300" />
+          <h2 className="text-sm font-semibold text-zinc-100">No Lineage Data Yet</h2>
+          <p className="mt-1 text-xs text-zinc-400">
+            Create a task via MCP or <code className="font-mono-code text-zinc-200">relaytrace task create</code>{" "}
             to populate the dual-zoom Mermaid lineage graph.
           </p>
         </div>
@@ -192,85 +193,85 @@ export function LineageGraphView({ projectId, tasks, onNotify }: LineageGraphVie
     <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden p-4">
       {/* KPI Summary Strip */}
       <div className="grid shrink-0 grid-cols-2 gap-2.5 lg:grid-cols-6">
-        <div className="rounded-lg border border-[#26314d] bg-[#101524] px-3 py-2">
-          <div className="text-[10px] text-slate-400 uppercase">Progress</div>
-          <div className="mt-0.5 text-sm font-semibold text-blue-200">
+        <div className="bg-carbon-panel rounded-lg border border-[#24242b] px-3 py-2">
+          <div className="text-[10px] text-zinc-500 uppercase">Progress</div>
+          <div className="mt-0.5 text-sm font-semibold text-zinc-100">
             {summary?.overall_progress_pct ?? 0}%
           </div>
-          <div className="mt-1 h-1.5 w-full overflow-hidden rounded bg-[#080b14]">
+          <div className="mt-1 h-1.5 w-full overflow-hidden rounded bg-[#050506]">
             <div
-              className="h-full bg-gradient-to-r from-blue-500 via-violet-500 to-pink-500"
+              className="h-full bg-zinc-100"
               style={{ width: `${Math.min(100, Math.max(0, summary?.overall_progress_pct ?? 0))}%` }}
             />
           </div>
         </div>
 
-        <div className="rounded-lg border border-[#26314d] bg-[#101524] px-3 py-2">
-          <div className="text-[10px] text-slate-400 uppercase">Tasks</div>
-          <div className="mt-0.5 text-sm font-semibold text-slate-100">
+        <div className="bg-carbon-panel rounded-lg border border-[#24242b] px-3 py-2">
+          <div className="text-[10px] text-zinc-500 uppercase">Tasks</div>
+          <div className="mt-0.5 text-sm font-semibold text-zinc-100">
             {summary?.completed_tasks ?? 0} / {summary?.total_tasks ?? 0}
           </div>
-          <div className="text-[10px] text-slate-500">completed / total</div>
+          <div className="text-[10px] text-zinc-500">completed / total</div>
         </div>
 
-        <div className="rounded-lg border border-[#26314d] bg-[#101524] px-3 py-2">
-          <div className="text-[10px] text-slate-400 uppercase">Prompts / Errors</div>
+        <div className="bg-carbon-panel rounded-lg border border-[#24242b] px-3 py-2">
+          <div className="text-[10px] text-zinc-500 uppercase">Prompts / Errors</div>
           <div className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold">
-            <span className="text-violet-300">{summary?.total_prompts ?? 0}</span>
-            <span className="text-slate-600">/</span>
-            <span className="text-red-300">{summary?.total_errors ?? 0}</span>
+            <span className="text-zinc-200">{summary?.total_prompts ?? 0}</span>
+            <span className="text-zinc-600">/</span>
+            <span className="text-[#f87171]">{summary?.total_errors ?? 0}</span>
           </div>
-          <div className="text-[10px] text-slate-500">total logged</div>
+          <div className="text-[10px] text-zinc-500">total logged</div>
         </div>
 
-        <div className="rounded-lg border border-[#26314d] bg-[#101524] px-3 py-2">
-          <div className="text-[10px] text-slate-400 uppercase">Telemetry Trust</div>
+        <div className="bg-carbon-panel rounded-lg border border-[#24242b] px-3 py-2">
+          <div className="text-[10px] text-zinc-500 uppercase">Telemetry Trust</div>
           <div className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold">
-            <span className="text-emerald-300">{summary?.hook_verified_events ?? 0}</span>
-            <span className="text-slate-600">/</span>
-            <span className="text-violet-300">{summary?.self_reported_events ?? 0}</span>
+            <span className="text-[#34d399]">{summary?.hook_verified_events ?? 0}</span>
+            <span className="text-zinc-600">/</span>
+            <span className="text-zinc-300">{summary?.self_reported_events ?? 0}</span>
           </div>
-          <div className="text-[10px] text-slate-500">hook / self-reported</div>
+          <div className="text-[10px] text-zinc-500">hook / self-reported</div>
         </div>
 
-        <div className="rounded-lg border border-[#26314d] bg-[#101524] px-3 py-2">
-          <div className="text-[10px] text-slate-400 uppercase">Handoffs</div>
-          <div className="mt-0.5 text-sm font-semibold text-violet-200">
+        <div className="bg-carbon-panel rounded-lg border border-[#24242b] px-3 py-2">
+          <div className="text-[10px] text-zinc-500 uppercase">Handoffs</div>
+          <div className="mt-0.5 text-sm font-semibold text-zinc-100">
             {summary?.total_handoffs ?? 0}
           </div>
-          <div className="text-[10px] text-slate-500">snapshots chained</div>
+          <div className="text-[10px] text-zinc-500">snapshots chained</div>
         </div>
 
-        <div className="rounded-lg border border-[#26314d] bg-[#101524] px-3 py-2">
-          <div className="text-[10px] text-slate-400 uppercase">Pending Reviews</div>
-          <div className="mt-0.5 text-sm font-semibold text-pink-300">
+        <div className="bg-carbon-panel rounded-lg border border-[#24242b] px-3 py-2">
+          <div className="text-[10px] text-zinc-500 uppercase">Pending Reviews</div>
+          <div className="mt-0.5 text-sm font-semibold text-zinc-100">
             {summary?.pending_reviews ?? 0}
           </div>
-          <div className="text-[10px] text-slate-500">awaiting gate</div>
+          <div className="text-[10px] text-zinc-500">awaiting gate</div>
         </div>
       </div>
 
       {/* Dual-Zoom Toolbar */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-[#26314d] bg-[#101524] px-3 py-2">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-[#24242b] bg-[#101014] px-3 py-2">
         <div className="flex flex-wrap items-center gap-2">
           {zoomMode === "task" && (
             <button
               type="button"
               onClick={() => setZoomMode("project")}
-              className="inline-flex items-center gap-1 rounded-md border border-[#26314d] bg-[#171e31] px-2.5 py-1 text-xs text-slate-200 hover:border-blue-500/50"
+              className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-xs text-zinc-200 hover:border-zinc-500 hover:bg-zinc-800"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Project Overview
             </button>
           )}
-          <div className="inline-flex rounded-md border border-[#26314d] bg-[#080b14] p-0.5">
+          <div className="inline-flex rounded-md border border-[#24242b] bg-[#050506] p-0.5">
             <button
               type="button"
               onClick={() => setZoomMode("project")}
               className={`rounded px-2.5 py-1 text-xs font-medium ${
                 zoomMode === "project"
-                  ? "bg-blue-500/20 text-blue-200"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-zinc-800 text-zinc-50"
+                  : "text-zinc-500 hover:text-zinc-200"
               }`}
             >
               Project Overview
@@ -281,8 +282,8 @@ export function LineageGraphView({ projectId, tasks, onNotify }: LineageGraphVie
               disabled={!selectedTaskId}
               className={`rounded px-2.5 py-1 text-xs font-medium disabled:opacity-40 ${
                 zoomMode === "task"
-                  ? "bg-violet-500/20 text-violet-200"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-zinc-800 text-zinc-50"
+                  : "text-zinc-500 hover:text-zinc-200"
               }`}
             >
               Task Drilldown
@@ -299,7 +300,7 @@ export function LineageGraphView({ projectId, tasks, onNotify }: LineageGraphVie
               setSelectedTaskId(id || null);
               if (id) setZoomMode("task");
             }}
-            className="max-w-xs rounded-md border border-[#26314d] bg-[#080b14] px-2.5 py-1 text-xs text-slate-200 focus:border-violet-500 focus:outline-none"
+            className="max-w-xs rounded-md border border-[#24242b] bg-[#050506] px-2.5 py-1 text-xs text-zinc-200 focus:border-zinc-400 focus:outline-none"
           >
             {tasks.map(({ task }) => (
               <option key={task.id} value={task.id}>
@@ -310,11 +311,11 @@ export function LineageGraphView({ projectId, tasks, onNotify }: LineageGraphVie
         </div>
 
         <div className="flex items-center gap-1.5">
-          <div className="inline-flex items-center rounded-md border border-[#26314d] bg-[#080b14]">
+          <div className="inline-flex items-center rounded-md border border-[#24242b] bg-[#050506]">
             <button
               type="button"
               onClick={() => setScale((prev) => clampScale(prev - 0.15))}
-              className="p-1.5 text-slate-300 hover:text-white"
+              className="p-1.5 text-zinc-300 hover:text-white"
               title="Zoom out"
               aria-label="Zoom out"
             >
@@ -323,7 +324,7 @@ export function LineageGraphView({ projectId, tasks, onNotify }: LineageGraphVie
             <button
               type="button"
               onClick={() => setScale(1)}
-              className="inline-flex items-center gap-1 border-x border-[#26314d] px-2 py-1 font-mono-code text-[11px] text-slate-300 hover:text-white"
+              className="inline-flex items-center gap-1 border-x border-[#24242b] px-2 py-1 font-mono-code text-[11px] text-zinc-300 hover:text-white"
               title="Reset zoom to 100%"
             >
               <Maximize2 className="h-3 w-3" />
@@ -332,7 +333,7 @@ export function LineageGraphView({ projectId, tasks, onNotify }: LineageGraphVie
             <button
               type="button"
               onClick={() => setScale((prev) => clampScale(prev + 0.15))}
-              className="p-1.5 text-slate-300 hover:text-white"
+              className="p-1.5 text-zinc-300 hover:text-white"
               title="Zoom in"
               aria-label="Zoom in"
             >
@@ -343,7 +344,7 @@ export function LineageGraphView({ projectId, tasks, onNotify }: LineageGraphVie
             type="button"
             onClick={() => void handleCopyMermaid()}
             disabled={!graph}
-            className="inline-flex items-center gap-1 rounded-md border border-blue-500/40 bg-blue-500/15 px-2.5 py-1 text-xs font-medium text-blue-200 hover:bg-blue-500/25 disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-100 px-2.5 py-1 text-xs font-semibold text-zinc-950 hover:bg-white disabled:opacity-50"
           >
             <Copy className="h-3.5 w-3.5" />
             Copy Mermaid
@@ -351,7 +352,7 @@ export function LineageGraphView({ projectId, tasks, onNotify }: LineageGraphVie
           <button
             type="button"
             onClick={() => setShowRaw((prev) => !prev)}
-            className="inline-flex items-center gap-1 rounded-md border border-[#26314d] bg-[#171e31] px-2.5 py-1 text-xs font-medium text-slate-200 hover:border-violet-500/50"
+            className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-xs font-medium text-zinc-200 hover:border-zinc-500 hover:bg-zinc-800"
           >
             <Code2 className="h-3.5 w-3.5" />
             {showRaw ? "Hide Source" : "Raw Source"}
@@ -363,21 +364,21 @@ export function LineageGraphView({ projectId, tasks, onNotify }: LineageGraphVie
       <div className="flex min-h-0 flex-1 gap-3 overflow-hidden">
         <div className="flex min-w-0 flex-1 flex-col gap-2 overflow-hidden">
           {loadError && (
-            <div className="flex items-center gap-2 rounded-lg border border-red-500/40 bg-red-500/15 px-3 py-2 text-xs text-red-200">
-              <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+            <div className="flex items-center gap-2 rounded-lg border border-[#7f1d1d] bg-[rgba(239,68,68,0.08)] px-3 py-2 text-xs text-[#f87171]">
+              <AlertCircle className="h-4 w-4 shrink-0 text-[#f87171]" />
               {loadError}
             </div>
           )}
 
           {renderError && (
-            <div className="rounded-lg border border-pink-500/40 bg-pink-500/12 px-3 py-2 text-xs text-pink-200">
+            <div className="rounded-lg border border-[#7f1d1d] bg-[rgba(239,68,68,0.08)] px-3 py-2 text-xs text-[#f87171]">
               Mermaid render error: {renderError}. Inspect the raw source below.
             </div>
           )}
 
-          <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-[#26314d] bg-[#080b14] p-4">
+          <div className="bg-tech-grid min-h-0 flex-1 overflow-auto rounded-xl border border-[#24242b] p-4">
             {loading ? (
-              <div className="flex h-full items-center justify-center text-xs text-slate-400">
+              <div className="flex h-full items-center justify-center text-xs text-zinc-400">
                 Building lineage graph...
               </div>
             ) : (
@@ -391,15 +392,15 @@ export function LineageGraphView({ projectId, tasks, onNotify }: LineageGraphVie
           </div>
 
           {(showRaw || renderError) && graph && (
-            <pre className="max-h-48 shrink-0 overflow-auto rounded-lg border border-[#26314d] bg-[#0c1120] p-3 font-mono-code text-[11px] leading-relaxed text-slate-300">
+            <pre className="max-h-48 shrink-0 overflow-auto rounded-lg border border-[#24242b] bg-[#0a0a0d] p-3 font-mono-code text-[11px] leading-relaxed text-zinc-300">
               {graph.mermaid}
             </pre>
           )}
         </div>
 
         {/* Node Explorer Side Panel */}
-        <aside className="flex w-72 shrink-0 flex-col overflow-hidden rounded-xl border border-[#26314d] bg-[#101524]">
-          <div className="border-b border-[#26314d] px-3 py-2.5 text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+        <aside className="flex w-72 shrink-0 flex-col overflow-hidden rounded-xl border border-[#24242b] bg-[#101014]">
+          <div className="border-b border-[#24242b] px-3 py-2.5 text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">
             Nodes ({graph?.nodes.length ?? 0}) · Edges ({graph?.edges.length ?? 0})
           </div>
           <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2.5">
@@ -408,14 +409,14 @@ export function LineageGraphView({ projectId, tasks, onNotify }: LineageGraphVie
               const cleanLabel = node.label.replace(/<br\/>/g, " · ");
               const badgeClass =
                 node.node_type === "task"
-                  ? "border-blue-500/40 bg-blue-500/15 text-blue-200"
+                  ? "border-zinc-500 bg-zinc-800 text-zinc-100"
                   : node.node_type === "event"
-                    ? "border-violet-500/40 bg-violet-500/15 text-violet-200"
+                    ? "border-zinc-700 bg-zinc-900 text-zinc-300"
                     : node.node_type === "snapshot"
-                      ? "border-sky-500/40 bg-sky-500/15 text-sky-200"
+                      ? "border-[#363640] bg-[#0a0a0d] text-zinc-300"
                       : node.node_type === "handoff"
-                        ? "border-pink-500/40 bg-pink-500/15 text-pink-200"
-                        : "border-emerald-500/40 bg-emerald-500/15 text-emerald-200";
+                        ? "border-zinc-600 bg-zinc-900 text-zinc-200"
+                        : "border-zinc-600 bg-[#16161b] text-zinc-200";
               return (
                 <button
                   key={`${node.node_type}-${node.id}`}
@@ -427,19 +428,21 @@ export function LineageGraphView({ projectId, tasks, onNotify }: LineageGraphVie
                       setZoomMode("task");
                     }
                   }}
-                  className={`w-full rounded-lg border border-[#26314d] bg-[#171e31] p-2 text-left text-xs ${
-                    isTask ? "hover:border-blue-500/50 cursor-pointer" : "cursor-default opacity-90"
+                  className={`w-full rounded-lg border border-[#24242b] bg-[#16161b] p-2 text-left text-xs transition-colors ${
+                    isTask
+                      ? "cursor-pointer hover:border-zinc-500 hover:bg-[#1d1d24]"
+                      : "cursor-default opacity-90"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className={`rounded border px-1.5 py-0.5 text-[9px] font-semibold uppercase ${badgeClass}`}>
                       {node.node_type}
                     </span>
-                    <span className="font-mono-code text-[10px] text-slate-500">
+                    <span className="font-mono-code text-[10px] text-zinc-500">
                       {node.mermaid_id}
                     </span>
                   </div>
-                  <div className="mt-1 line-clamp-2 text-[11px] text-slate-200">{cleanLabel}</div>
+                  <div className="mt-1 line-clamp-2 text-[11px] text-zinc-200">{cleanLabel}</div>
                 </button>
               );
             })}

@@ -247,11 +247,11 @@ export function WebHandoffView({
     <div className="h-full overflow-y-auto p-5">
       <div className="mx-auto flex max-w-6xl flex-col gap-4">
         {/* Panel A — Zero-API Web Handoff Loop */}
-        <section className="rounded-xl border border-[#26314d] bg-[#101524] p-4">
+        <section className="rounded-xl border border-[#24242b] bg-[#101014] p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Globe className="h-4 w-4 text-pink-400" />
-              <h2 className="text-xs font-semibold tracking-wider text-pink-300 uppercase">
+              <Globe className="h-4 w-4 text-zinc-200" />
+              <h2 className="text-xs font-semibold tracking-wider text-zinc-100 uppercase">
                 Panel A · Zero-API Web Handoff Loop (ChatGPT / Claude / Gemini)
               </h2>
             </div>
@@ -259,7 +259,7 @@ export function WebHandoffView({
               <button
                 type="button"
                 onClick={onJumpToQueue}
-                className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-xs font-medium text-emerald-200 hover:bg-emerald-500/25"
+                className="inline-flex items-center gap-1 rounded-md border border-zinc-600 bg-zinc-900 px-2.5 py-1 text-xs font-medium text-zinc-100 hover:border-zinc-400 hover:bg-zinc-800"
               >
                 Open in Approval Queue
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -268,7 +268,7 @@ export function WebHandoffView({
           </div>
 
           {handoffs.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-[#26314d] bg-[#0c1120] p-4 text-xs text-slate-400">
+            <div className="bg-carbon-panel rounded-lg border border-dashed border-[#363640] p-4 text-xs text-zinc-400">
               No handoffs exist yet. Submit a handoff via MCP or CLI to generate a copy-paste
               Markdown packet for browser models.
             </div>
@@ -284,7 +284,7 @@ export function WebHandoffView({
                     id="packet-handoff-select"
                     value={selectedHandoffId}
                     onChange={(e) => setSelectedHandoffId(e.target.value)}
-                    className="min-w-0 flex-1 rounded-md border border-[#26314d] bg-[#080b14] px-2.5 py-1.5 text-xs text-slate-200 focus:border-blue-500 focus:outline-none"
+                    className="min-w-0 flex-1 rounded-md border border-[#24242b] bg-[#050506] px-2.5 py-1.5 text-xs text-zinc-200 focus:border-zinc-400 focus:outline-none"
                   >
                     {handoffs.map((item) => (
                       <option key={item.handoff.id} value={item.handoff.id}>
@@ -301,7 +301,7 @@ export function WebHandoffView({
                     id="packet-max-bytes"
                     value={maxPacketBytes}
                     onChange={(e) => setMaxPacketBytes(Number(e.target.value))}
-                    className="rounded-md border border-[#26314d] bg-[#080b14] px-2 py-1.5 text-xs text-slate-200 focus:border-blue-500 focus:outline-none"
+                    className="rounded-md border border-[#24242b] bg-[#050506] px-2 py-1.5 text-xs text-zinc-200 focus:border-zinc-400 focus:outline-none"
                   >
                     <option value={16_384}>16 KB</option>
                     <option value={65_536}>64 KB</option>
@@ -311,14 +311,14 @@ export function WebHandoffView({
                     type="button"
                     disabled={!packetMarkdown}
                     onClick={() => void copyText(packetMarkdown, "handoff Markdown packet")}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-blue-500/50 bg-blue-500/20 px-3 py-1.5 text-xs font-semibold text-blue-100 hover:bg-blue-500/30 disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-white disabled:opacity-50"
                   >
                     <Copy className="h-3.5 w-3.5" />
                     Copy Handoff Packet
                   </button>
                 </div>
 
-                <pre className="h-80 overflow-auto rounded-lg border border-[#26314d] bg-[#080b14] p-3 font-mono-code text-[11px] leading-relaxed text-slate-300">
+                <pre className="h-80 overflow-auto rounded-lg border border-[#24242b] bg-[#050506] p-3 font-mono-code text-[11px] leading-relaxed text-zinc-300">
                   {loadingPacket ? "Generating Markdown packet..." : packetMarkdown}
                 </pre>
               </div>
@@ -326,10 +326,10 @@ export function WebHandoffView({
               {/* Paste Web Review form */}
               <form
                 onSubmit={(e) => void handleSubmitReview(e)}
-                className="flex flex-col gap-2.5 rounded-lg border border-[#26314d] bg-[#171e31] p-3"
+                className="flex flex-col gap-2.5 rounded-lg border border-[#24242b] bg-[#16161b] p-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-violet-300 uppercase">
+                  <span className="text-[11px] font-semibold tracking-wider text-zinc-200 uppercase">
                     Paste Web Review → Human Gate
                   </span>
                   <div className="flex gap-1">
@@ -338,10 +338,10 @@ export function WebHandoffView({
                         key={preset}
                         type="button"
                         onClick={() => setReviewerAgent(preset)}
-                        className={`rounded border px-2 py-0.5 text-[10px] ${
+                        className={`rounded border px-2 py-0.5 text-[10px] transition-colors ${
                           reviewerAgent === preset
-                            ? "border-violet-500/50 bg-violet-500/20 text-violet-100"
-                            : "border-[#26314d] bg-[#080b14] text-slate-400 hover:text-slate-200"
+                            ? "border-zinc-200 bg-zinc-100 font-semibold text-zinc-950"
+                            : "border-[#24242b] bg-[#050506] text-zinc-400 hover:border-[#363640] hover:text-zinc-200"
                         }`}
                       >
                         {preset}
@@ -351,7 +351,7 @@ export function WebHandoffView({
                 </div>
 
                 <div>
-                  <label htmlFor="web-reviewer-agent" className="mb-1 block text-[10px] text-slate-300">
+                  <label htmlFor="web-reviewer-agent" className="mb-1 block text-[10px] text-zinc-300">
                     Reviewer Agent
                   </label>
                   <input
@@ -360,12 +360,12 @@ export function WebHandoffView({
                     required
                     value={reviewerAgent}
                     onChange={(e) => setReviewerAgent(e.target.value)}
-                    className="w-full rounded border border-[#26314d] bg-[#080b14] px-2.5 py-1.5 text-xs text-slate-100 focus:border-violet-500 focus:outline-none"
+                    className="w-full rounded border border-[#24242b] bg-[#050506] px-2.5 py-1.5 text-xs text-zinc-100 focus:border-zinc-400 focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="web-review-feedback" className="mb-1 block text-[10px] text-slate-300">
+                  <label htmlFor="web-review-feedback" className="mb-1 block text-[10px] text-zinc-300">
                     Feedback / Audit Notes
                   </label>
                   <textarea
@@ -375,12 +375,12 @@ export function WebHandoffView({
                     value={feedback}
                     onChange={(e) => setFeedback(e.target.value)}
                     placeholder="Paste critique from ChatGPT / Claude / Gemini..."
-                    className="w-full rounded border border-[#26314d] bg-[#080b14] p-2 text-xs text-slate-100 placeholder-slate-500 focus:border-violet-500 focus:outline-none"
+                    className="w-full rounded border border-[#24242b] bg-[#050506] p-2 text-xs text-zinc-100 placeholder-zinc-600 focus:border-zinc-400 focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="web-review-next" className="mb-1 block text-[10px] text-slate-300">
+                  <label htmlFor="web-review-next" className="mb-1 block text-[10px] text-zinc-300">
                     Next Prompt (Proposed Instructions)
                   </label>
                   <textarea
@@ -390,7 +390,7 @@ export function WebHandoffView({
                     value={proposedInstructions}
                     onChange={(e) => setProposedInstructions(e.target.value)}
                     placeholder="Paste proposed follow-up instructions..."
-                    className="w-full rounded border border-[#26314d] bg-[#080b14] p-2 font-mono-code text-xs text-slate-100 placeholder-slate-500 focus:border-violet-500 focus:outline-none"
+                    className="w-full rounded border border-[#24242b] bg-[#050506] p-2 font-mono-code text-xs text-zinc-100 placeholder-zinc-600 focus:border-zinc-400 focus:outline-none"
                   />
                 </div>
 
@@ -398,7 +398,7 @@ export function WebHandoffView({
                   <div>
                     <label
                       htmlFor="web-review-outcome"
-                      className="mb-1 block text-[10px] text-slate-300"
+                      className="mb-1 block text-[10px] text-zinc-300"
                     >
                       Expected Outcome (What Will Happen)
                     </label>
@@ -408,11 +408,11 @@ export function WebHandoffView({
                       value={expectedOutcome}
                       onChange={(e) => setExpectedOutcome(e.target.value)}
                       placeholder="Tests pass, API unchanged..."
-                      className="w-full rounded border border-[#26314d] bg-[#080b14] px-2 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:border-blue-500 focus:outline-none"
+                      className="w-full rounded border border-[#24242b] bg-[#050506] px-2 py-1.5 text-xs text-zinc-100 placeholder-zinc-600 focus:border-zinc-400 focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label htmlFor="web-review-risks" className="mb-1 block text-[10px] text-slate-300">
+                    <label htmlFor="web-review-risks" className="mb-1 block text-[10px] text-zinc-300">
                       Risk Notes (optional)
                     </label>
                     <input
@@ -421,13 +421,13 @@ export function WebHandoffView({
                       value={riskNotes}
                       onChange={(e) => setRiskNotes(e.target.value)}
                       placeholder="Schema migration / edge case..."
-                      className="w-full rounded border border-[#26314d] bg-[#080b14] px-2 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:border-pink-500 focus:outline-none"
+                      className="w-full rounded border border-[#24242b] bg-[#050506] px-2 py-1.5 text-xs text-zinc-100 placeholder-zinc-600 focus:border-zinc-400 focus:outline-none"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor="web-review-files" className="mb-1 block text-[10px] text-slate-300">
+                  <label htmlFor="web-review-files" className="mb-1 block text-[10px] text-zinc-300">
                     Expected Files (comma or newline separated)
                   </label>
                   <input
@@ -436,7 +436,7 @@ export function WebHandoffView({
                     value={expectedFilesText}
                     onChange={(e) => setExpectedFilesText(e.target.value)}
                     placeholder="src/lib.rs, tests/api_tests.rs"
-                    className="w-full rounded border border-[#26314d] bg-[#080b14] px-2 py-1.5 font-mono-code text-xs text-slate-100 placeholder-slate-500 focus:border-blue-500 focus:outline-none"
+                    className="w-full rounded border border-[#24242b] bg-[#050506] px-2 py-1.5 font-mono-code text-xs text-zinc-100 placeholder-zinc-600 focus:border-zinc-400 focus:outline-none"
                   />
                 </div>
 
@@ -448,7 +448,7 @@ export function WebHandoffView({
                     !proposedInstructions.trim() ||
                     !reviewerAgent.trim()
                   }
-                  className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-md border border-pink-500/50 bg-pink-500/20 px-3 py-2 text-xs font-semibold text-pink-100 hover:bg-pink-500/30 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2 text-xs font-semibold text-zinc-100 hover:border-zinc-500 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Send className="h-3.5 w-3.5" />
                   {submittingReview ? "Queueing..." : "Queue for Human Approval Gate"}
@@ -460,10 +460,10 @@ export function WebHandoffView({
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {/* Panel B — Local Runner-Verified Check */}
-          <section className="rounded-xl border border-[#26314d] bg-[#101524] p-4">
+          <section className="rounded-xl border border-[#24242b] bg-[#101014] p-4">
             <div className="mb-3 flex items-center gap-2">
-              <Terminal className="h-4 w-4 text-emerald-400" />
-              <h2 className="text-xs font-semibold tracking-wider text-emerald-300 uppercase">
+              <Terminal className="h-4 w-4 text-zinc-200" />
+              <h2 className="text-xs font-semibold tracking-wider text-zinc-100 uppercase">
                 Panel B · Local Runner-Verified Check
               </h2>
             </div>
@@ -477,7 +477,7 @@ export function WebHandoffView({
                     setProgram(preset.program);
                     setArgsText(preset.args);
                   }}
-                  className="rounded border border-[#26314d] bg-[#171e31] px-2 py-1 font-mono-code text-[11px] text-slate-200 hover:border-emerald-500/50 hover:text-emerald-200"
+                  className="rounded border border-[#24242b] bg-[#16161b] px-2 py-1 font-mono-code text-[11px] text-zinc-200 hover:border-zinc-500 hover:bg-[#1d1d24]"
                 >
                   {preset.label}
                 </button>
@@ -487,7 +487,7 @@ export function WebHandoffView({
             <form onSubmit={(e) => void handleRunVerify(e)} className="space-y-2.5">
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 <div>
-                  <label htmlFor="verify-program" className="mb-1 block text-[10px] text-slate-300">
+                  <label htmlFor="verify-program" className="mb-1 block text-[10px] text-zinc-300">
                     Program
                   </label>
                   <input
@@ -496,11 +496,11 @@ export function WebHandoffView({
                     required
                     value={program}
                     onChange={(e) => setProgram(e.target.value)}
-                    className="w-full rounded border border-[#26314d] bg-[#080b14] px-2 py-1.5 font-mono-code text-xs text-slate-100 focus:border-emerald-500 focus:outline-none"
+                    className="w-full rounded border border-[#24242b] bg-[#050506] px-2 py-1.5 font-mono-code text-xs text-zinc-100 focus:border-zinc-400 focus:outline-none"
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label htmlFor="verify-args" className="mb-1 block text-[10px] text-slate-300">
+                  <label htmlFor="verify-args" className="mb-1 block text-[10px] text-zinc-300">
                     Arguments
                   </label>
                   <input
@@ -508,21 +508,21 @@ export function WebHandoffView({
                     type="text"
                     value={argsText}
                     onChange={(e) => setArgsText(e.target.value)}
-                    className="w-full rounded border border-[#26314d] bg-[#080b14] px-2 py-1.5 font-mono-code text-xs text-slate-100 focus:border-emerald-500 focus:outline-none"
+                    className="w-full rounded border border-[#24242b] bg-[#050506] px-2 py-1.5 font-mono-code text-xs text-zinc-100 focus:border-zinc-400 focus:outline-none"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="verify-task" className="mb-1 block text-[10px] text-slate-300">
+                  <label htmlFor="verify-task" className="mb-1 block text-[10px] text-zinc-300">
                     Attach to Task (optional)
                   </label>
                   <select
                     id="verify-task"
                     value={verifyTaskId}
                     onChange={(e) => setVerifyTaskId(e.target.value)}
-                    className="w-full rounded border border-[#26314d] bg-[#080b14] px-2 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+                    className="w-full rounded border border-[#24242b] bg-[#050506] px-2 py-1.5 text-xs text-zinc-200 focus:border-zinc-400 focus:outline-none"
                   >
                     <option value="">Auto (active in_progress task)</option>
                     {tasks.map(({ task }) => (
@@ -533,7 +533,7 @@ export function WebHandoffView({
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="verify-timeout" className="mb-1 block text-[10px] text-slate-300">
+                  <label htmlFor="verify-timeout" className="mb-1 block text-[10px] text-zinc-300">
                     Timeout (s)
                   </label>
                   <input
@@ -543,7 +543,7 @@ export function WebHandoffView({
                     max={3600}
                     value={timeoutSecs}
                     onChange={(e) => setTimeoutSecs(e.target.value)}
-                    className="w-full rounded border border-[#26314d] bg-[#080b14] px-2 py-1.5 font-mono-code text-xs text-slate-100 focus:border-emerald-500 focus:outline-none"
+                    className="w-full rounded border border-[#24242b] bg-[#050506] px-2 py-1.5 font-mono-code text-xs text-zinc-100 focus:border-zinc-400 focus:outline-none"
                   />
                 </div>
               </div>
@@ -551,7 +551,7 @@ export function WebHandoffView({
               <button
                 type="submit"
                 disabled={runningVerify || !program.trim()}
-                className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/50 bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-100 hover:bg-emerald-500/30 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Play className="h-3.5 w-3.5" />
                 {runningVerify ? "Running..." : "Run Verified Check"}
@@ -559,32 +559,32 @@ export function WebHandoffView({
             </form>
 
             {lastVerification && (
-              <div className="mt-3 rounded-lg border border-[#26314d] bg-[#171e31] p-3">
+              <div className="mt-3 rounded-lg border border-[#24242b] bg-[#16161b] p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <code className="truncate font-mono-code text-xs text-slate-100">
+                  <code className="truncate font-mono-code text-xs text-zinc-100">
                     {lastVerification.command}
                   </code>
                   <div className="flex items-center gap-1.5">
-                    <span className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                    <span className="inline-flex items-center gap-1 rounded border border-[#065f46] bg-[rgba(16,185,129,0.08)] px-1.5 py-0.5 text-[10px] font-semibold text-[#34d399]">
                       <ShieldCheck className="h-3 w-3" />
                       RUNNER VERIFIED
                     </span>
                     <span
                       className={`rounded border px-1.5 py-0.5 font-mono-code text-[10px] font-semibold ${
                         lastVerification.exit_code === 0
-                          ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                          : "border-red-500/40 bg-red-500/15 text-red-300"
+                          ? "border-[#065f46] bg-[rgba(16,185,129,0.08)] text-[#34d399]"
+                          : "border-[#7f1d1d] bg-[rgba(239,68,68,0.08)] text-[#f87171]"
                       }`}
                     >
                       exit {lastVerification.exit_code}
                     </span>
-                    <span className="font-mono-code text-[10px] text-slate-400">
+                    <span className="font-mono-code text-[10px] text-zinc-500">
                       {lastVerification.duration_ms}ms
                     </span>
                   </div>
                 </div>
                 {lastVerification.output_excerpt.trim().length > 0 && (
-                  <pre className="mt-2 max-h-40 overflow-auto rounded border border-[#26314d] bg-[#080b14] p-2 font-mono-code text-[11px] text-slate-300">
+                  <pre className="mt-2 max-h-40 overflow-auto rounded border border-[#24242b] bg-[#050506] p-2 font-mono-code text-[11px] text-zinc-300">
                     {lastVerification.output_excerpt}
                   </pre>
                 )}
@@ -593,35 +593,35 @@ export function WebHandoffView({
           </section>
 
           {/* Panel C — Self-Learning Dataset Export */}
-          <section className="rounded-xl border border-[#26314d] bg-[#101524] p-4">
+          <section className="rounded-xl border border-[#24242b] bg-[#101014] p-4">
             <div className="mb-3 flex items-center gap-2">
-              <FileJson className="h-4 w-4 text-violet-400" />
-              <h2 className="text-xs font-semibold tracking-wider text-violet-300 uppercase">
+              <FileJson className="h-4 w-4 text-zinc-200" />
+              <h2 className="text-xs font-semibold tracking-wider text-zinc-100 uppercase">
                 Panel C · Learning Dataset Export (trajectories.jsonl)
               </h2>
             </div>
 
             <div className="space-y-3">
-              <label className="flex items-center gap-2 text-xs text-slate-200">
+              <label className="flex items-center gap-2 text-xs text-zinc-200">
                 <input
                   type="checkbox"
                   checked={onlyDecided}
                   onChange={(e) => setOnlyDecided(e.target.checked)}
-                  className="h-3.5 w-3.5 rounded border-[#26314d] bg-[#080b14] accent-violet-500"
+                  className="h-3.5 w-3.5 rounded border-[#363640] bg-[#050506] accent-zinc-200"
                 />
                 Only Human-Decided Cycles (approved / edited / rejected)
               </label>
 
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 <div>
-                  <label htmlFor="export-max-bytes" className="mb-1 block text-[10px] text-slate-300">
+                  <label htmlFor="export-max-bytes" className="mb-1 block text-[10px] text-zinc-300">
                     Max Diff Bytes
                   </label>
                   <select
                     id="export-max-bytes"
                     value={exportMaxBytes}
                     onChange={(e) => setExportMaxBytes(Number(e.target.value))}
-                    className="w-full rounded border border-[#26314d] bg-[#080b14] px-2 py-1.5 text-xs text-slate-200 focus:border-violet-500 focus:outline-none"
+                    className="w-full rounded border border-[#24242b] bg-[#050506] px-2 py-1.5 text-xs text-zinc-200 focus:border-zinc-400 focus:outline-none"
                   >
                     <option value={8_192}>8 KB</option>
                     <option value={16_384}>16 KB</option>
@@ -629,7 +629,7 @@ export function WebHandoffView({
                   </select>
                 </div>
                 <div className="sm:col-span-2">
-                  <label htmlFor="export-out-path" className="mb-1 block text-[10px] text-slate-300">
+                  <label htmlFor="export-out-path" className="mb-1 block text-[10px] text-zinc-300">
                     Output Filename (relative to project root or absolute)
                   </label>
                   <input
@@ -637,7 +637,7 @@ export function WebHandoffView({
                     type="text"
                     value={outputPath}
                     onChange={(e) => setOutputPath(e.target.value)}
-                    className="w-full rounded border border-[#26314d] bg-[#080b14] px-2 py-1.5 font-mono-code text-xs text-slate-100 focus:border-violet-500 focus:outline-none"
+                    className="w-full rounded border border-[#24242b] bg-[#050506] px-2 py-1.5 font-mono-code text-xs text-zinc-100 focus:border-zinc-400 focus:outline-none"
                   />
                 </div>
               </div>
@@ -647,7 +647,7 @@ export function WebHandoffView({
                   type="button"
                   disabled={exporting}
                   onClick={() => void handleExport(false)}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-blue-500/50 bg-blue-500/20 px-3 py-1.5 text-xs font-semibold text-blue-100 hover:bg-blue-500/30 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-white disabled:opacity-50"
                 >
                   <FileJson className="h-3.5 w-3.5" />
                   Generate Preview
@@ -658,7 +658,7 @@ export function WebHandoffView({
                   onClick={() =>
                     exportResult && void copyText(exportResult.jsonl, "trajectories JSONL")
                   }
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#26314d] bg-[#171e31] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-blue-500/40 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-100 hover:border-zinc-500 hover:bg-zinc-800 disabled:opacity-50"
                 >
                   <Copy className="h-3.5 w-3.5" />
                   Copy JSONL
@@ -667,7 +667,7 @@ export function WebHandoffView({
                   type="button"
                   disabled={exporting}
                   onClick={() => void handleExport(true)}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-violet-500/50 bg-violet-500/20 px-3 py-1.5 text-xs font-semibold text-violet-100 hover:bg-violet-500/30 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-zinc-100 hover:border-zinc-500 hover:bg-zinc-800 disabled:opacity-50"
                 >
                   <Download className="h-3.5 w-3.5" />
                   Save to Disk
@@ -675,21 +675,21 @@ export function WebHandoffView({
               </div>
 
               {exportResult && (
-                <div className="space-y-2 rounded-lg border border-[#26314d] bg-[#171e31] p-3 text-xs">
-                  <div className="flex flex-wrap items-center gap-3 text-slate-300">
+                <div className="space-y-2 rounded-lg border border-[#24242b] bg-[#16161b] p-3 text-xs">
+                  <div className="flex flex-wrap items-center gap-3 text-zinc-300">
                     <span>
-                      Records: <strong className="text-violet-200">{exportResult.record_count}</strong>
+                      Records: <strong className="text-zinc-100">{exportResult.record_count}</strong>
                     </span>
                     <span>
-                      Bytes: <strong className="text-blue-200">{exportResult.total_bytes}</strong>
+                      Bytes: <strong className="text-zinc-100">{exportResult.total_bytes}</strong>
                     </span>
                   </div>
                   {exportResult.written_path && (
-                    <div className="truncate font-mono-code text-[11px] text-emerald-300">
+                    <div className="truncate font-mono-code text-[11px] text-[#34d399]">
                       Saved: {exportResult.written_path}
                     </div>
                   )}
-                  <pre className="max-h-40 overflow-auto rounded border border-[#26314d] bg-[#080b14] p-2 font-mono-code text-[10px] leading-relaxed text-slate-300">
+                  <pre className="max-h-40 overflow-auto rounded border border-[#24242b] bg-[#050506] p-2 font-mono-code text-[10px] leading-relaxed text-zinc-300">
                     {previewLines || "(no matching records)"}
                   </pre>
                 </div>
